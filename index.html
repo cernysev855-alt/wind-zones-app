@@ -460,10 +460,8 @@ details.box>summary .sv{max-width:45%}
 "use strict";
 // ================= ТАБЛИЦЫ (из калькулятора «Ветровые воздействия EN 1991-1-4 v2», лист «Таблицы») =================
 const LETTERS = "АБВГДЕЖИКЛМНПРСТУФШЭЮЯ".split("");
-const SIDE_RU = {W:"левая",E:"правая",N:"верхняя",S:"нижняя"};
 const SIDE_ARROW = {W:"→",E:"←",N:"↓",S:"↑"};
 const OPP = {W:"E",E:"W",N:"S",S:"N"};
-const STATUS = {auto:"не проверено",ok:"принято",review:"пересмотреть"};
 const ZONES_RK = NORMS.rows("w.NP.zones"); // НП, карта ветровых районов
 const TERR = NORMS.rows("w.T4.1");
 // табл. 7.1*: h/d | A10 A1 B10 B1 C10 C1 D10 D1 E10 E1
@@ -493,7 +491,7 @@ function tintSS(tab,x,col,variant){
   const a=tab[k],b=tab[k+1]; const t=(xc-a[0])/(b[0]-a[0]); if(t<=1e-12) return a[col]; if(t>=1-1e-12) return b[col];
   const [va,vb]=sameSign(a[col],b[col],variant); return va+t*(vb-va);
 }
-const cpeA=(c10,c1,A)=> A<=1?c1 : A>=10?c10 : c1-(c1-c10)*Math.log10(A);
+
 // ================= КРОВЛИ СЛОЖНОЙ ФОРМЫ (СП РК EN 1991-1-4, п. 7.2.7, 7.2.8) — ВЕТЕР-1 =================
 // рис. 7.10 (п. 7.2.7) — множители к cpe пролётов многопролётной кровли; конфигурации a–d — из базы норм
 const MSPAN=NORMS.val("w.F7.10");
@@ -869,15 +867,6 @@ function stripsFor(h,b){
 function ziFor(G){ return S.ziMode==="group"?G.g.hT:Math.max(...allBlocks().map(b=>b.ridge)); }
 // фактический верх стены корпуса в точке грани
 function topAt(b,side,s){ return side==="N"?roofTopAt(b,s,b.y):side==="S"?roofTopAt(b,s,b.y+b.Ly):side==="W"?roofTopAt(b,b.x,s):roofTopAt(b,b.x+b.Lx,s); }
-function colTop(G,side,s){
-  const g=G.g; let t=0;
-  for(const b of G.bs){
-    const ns=side==="N"||side==="S"; const lo=ns?b.x:b.y, hi=ns?b.x+b.Lx:b.y+b.Ly;
-    const onFace = side==="N"?near(b.y,g.y0):side==="S"?near(b.y+b.Ly,g.y1):side==="W"?near(b.x,g.x0):near(b.x+b.Lx,g.x1);
-    if(onFace&&s>=lo-1e-6&&s<=hi+1e-6) t=Math.max(t,topAt(b,side,s));
-  }
-  return t||G.hW;
-}
 // открытые участки граней корпусов: вдоль грани [s0,s1], ниже zlo закрыто соседним корпусом
 function exposedFaces(B){
   const out=[];
@@ -1174,7 +1163,6 @@ async function entryText(e){
 
 // ================= EXCEL: листы WZ_Комбинации, WZ_Зоны, WZ_Элементы (данные + формулы) =================
 const WZ_SHEETS=["WZ_Комбинации","WZ_Зоны","WZ_Элементы"];
-function qpF(z){ const t=`(MIN(MAX(MAX(${z},zn),0),dz*(PR_N-1)-0.00001)/dz)`; return `INDEX(PR_QP,INT(${t})+1)+(${t}-INT(${t}))*(INDEX(PR_QP,INT(${t})+2)-INDEX(PR_QP,INT(${t})+1))`; }
 function allModels(){ return S.cases.map(caseModel); }
 // кэш: модель пересчитывается только при изменении данных (не при каждом клике по экрану)
 let MEMO={key:null};
@@ -1182,51 +1170,6 @@ function memo(){ const k=stateKey(); if(MEMO.key!==k) MEMO={key:k,blocks:null,ca
 function computeCase(c){ const m=memo(); if(!m.cases.has(c.id)) m.cases.set(c.id,computeCase0(c)); return m.cases.get(c.id); }
 function caseModel(c){ const m=memo(); if(!m.cm.has(c.id)) m.cm.set(c.id,caseModel0(c)); return m.cm.get(c.id); }
 
-function buildWZ(){
-  const models=allModels();
-  // комбинации определяет Excel: на загружение 8 строк (4 сочетания знаков × cpi±), формула «нужна» по правилу листа «ЛИРА_нагрузки»
-  const C=[["Загружение","Название","Сочетание знаков кровли","cpi","Столбец w/q","Нужна (1/0) — по правилу ЛИРА_нагрузки","№ комбинации","Пояснение"]];
-  const ZR="'WZ_Зоны'!$A$2:$A$5000", ZD="'WZ_Зоны'!$D$2:$D$5000", ZJ="'WZ_Зоны'!$J$2:$J$5000", ZK="'WZ_Зоны'!$K$2:$K$5000";
-  models.forEach(M=>{ for(let col=0;col<8;col++){ const r=C.length+1, k=col>>1, cp=col%2;
-    const need = k===0 ? {f:"1"} : k===3 ? {f:`IF(SUMPRODUCT((${ZR}=$A${r})*(${ZJ}<>${ZK}))>0,1,0)`} : {f:`IF(COUNTIFS(${ZR},$A${r},${ZD},"J")>0,1,0)`};
-    C.push([M.tag,caseName(M.c),COMB_SC[k],cp?"cpi−":"cpi+",col+1,need,{f:`IF($F${r}=1,COUNTIF($F$2:$F${r},1),"")`},
-      k===0?"всегда":k===3?"если варианты cpe кровли различаются":"двускатная θ=0° (есть зона J) — 4 сочетания"]); } });
-  const n=null;
-  const Z=[["Загружение","Код","Поверхность","Зона","Группа знаков (1 — F,G,H и стены; 2 — I,J)","ze, м","zi, м","h/d","k учитывать (1/0)","cpe,10 вар.1","cpe,10 вар.2","Границы","qp(ze), кПа","qp(zi), кПа","k (7.2.2(3))","cscd",...COMB_LBL.map(l=>"w "+l+", кПа")]];
-  const rowOf=new Map();
-  models.forEach(M=>M.zrows.forEach(z=>{
-    const r=Z.length+1; rowOf.set(z,r);
-    const row=[M.tag,z.code,z.surf,z.letter,z.grp,r3(z.ze),r3(z.zi),z.hd==null?null:r3(z.hd),z.k?1:0,r3(z.c1),r3(z.c2),z.bounds,
-      {f:qpF(`$F${r}`)},{f:qpF(`$G${r}`)},{f:`IF($I${r}=1,${xlLin(`$H${r}`,KCORR)},1)`},{f:"cscd"}];
-    for(let c=0;c<8;c++){ const k=c>>1, g1=COMB_SC[k][0], g2=COMB_SC[k][2];
-      row.push({f:`$P${r}*$M${r}*IF($E${r}=2,${g2==="1"?"$J":"$K"}${r},${g1==="1"?"$J":"$K"}${r})*$O${r}-$N${r}*${c%2?"cpi_neg":"cpi_pos"}`}); }
-    Z.push(row);
-  }));
-  const E=[["Загружение","Тип","Элемент","Поверхность","Пролёт / участок","От, м","До, м","Ширина B, м","Зоны (код · ширина, м)",...COMB_LBL.map(l=>"q "+l+", кН/м"),"ID","Правило"]];
-  const rule=S.rule==="exact"?"exact":"max";
-  models.forEach(M=>M.elems.forEach(e=>{
-    const r=E.length+1;
-    const row=[M.tag,e.type,e.el,e.surf,e.span||(fmt(e.from)+"…"+fmt(e.to)+" м"),r3(e.from),r3(e.to),r3(e.B),e.parts.map(p=>p.row.code+" · "+fmt(p.w)).join("; ")];
-    for(let c=0;c<8;c++){
-      const refs=e.parts.map(p=>`'WZ_Зоны'!${colL(16+c)}${rowOf.get(p.row)}`);
-      const uniq=[...new Set(refs)].join(",");
-      row.push({f: rule==="max" ? `$H${r}*IF(MAX(${uniq})>=-MIN(${uniq}),MAX(${uniq}),MIN(${uniq}))` : e.parts.map((p,i)=>`${refs[i]}*${r3(p.w)}`).join("+")});
-    }
-    row.push(e.id, rule==="max"?"B·max|w|":"Σ w·b");
-    E.push(row);
-  }));
-  return {C,Z,E,models,n:models.length*8};
-}
-function sheetXml(rows,widths){
-  let x=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
-  if(widths){x+="<cols>";widths.forEach((w,i)=>x+=`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`);x+="</cols>";}
-  x+="<sheetData>";
-  rows.forEach((r,ri)=>{x+=`<row r="${ri+1}">`;r.forEach((v,ci)=>{if(v==null||v==="")return;const ref=colL(ci)+(ri+1);
-    if(typeof v==="number") x+=isFinite(v)?`<c r="${ref}"><v>${v}</v></c>`:"";
-    else if(typeof v==="object") x+=`<c r="${ref}"><f>${xe(v.f)}</f></c>`;
-    else x+=`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;});x+=`</row>`;});
-  return x+`</sheetData></worksheet>`;
-}
 const WZW={"WZ_Комбинации":[8,40,12,7,8,16,10,44],"WZ_Зоны":[8,26,26,6,10,8,8,7,7,9,9,34,10,10,7,7,10,10,10,10,10,10,10,10],"WZ_Элементы":[8,9,18,30,14,8,8,9,46,10,10,10,10,10,10,10,10,34,10]};
 async function sheetInfo(ents,sheetName){
   const wb=await entryText(ents.find(e=>e.name==="xl/workbook.xml"));
@@ -1239,61 +1182,6 @@ async function sheetInfo(ents,sheetName){
   const r=[...rd.getElementsByTagName("Relationship")].find(x=>x.getAttribute("Id")===rid);
   let t=r.getAttribute("Target"); t=t.startsWith("/")?t.slice(1):"xl/"+t.replace(/^\.\//,"");
   return {wb,rels,path:t};
-}
-function zipPatch2(ents,repl,adds){
-  let off=0; const Lc=[],Cc=[];
-  for(const e of ents){
-    if(repl[e.name]!=null){ const s=storedEntry(e.name,enc.encode(repl[e.name]),off); Lc.push(s.local); Cc.push(s.central); off+=s.local.length; }
-    else { const c=e.central.slice(); new DataView(c.buffer).setUint32(42,off,true); Lc.push(e.local); Cc.push(c); off+=e.local.length; }
-  }
-  for(const [n,d] of adds){ const s=storedEntry(n,enc.encode(d),off); Lc.push(s.local); Cc.push(s.central); off+=s.local.length; }
-  const c=concat(Cc); return concat([...Lc,c,endRecord(ents.length+adds.length,c.length,off)]);
-}
-function setCell(x,ref,v){
-  const re=new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`);
-  const m=x.match(re); if(!m) return x;
-  const st=(m[1].match(/\ss="\d+"/)||[""])[0];
-  const cell = typeof v==="number" ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
-  return x.replace(re,cell);
-}
-async function writeIntoCalculator(u8){
-  const ents=readZip(u8);
-  const names=ents.map(e=>e.name);
-  if(!names.includes("xl/workbook.xml")) throw new Error("Это не файл Excel (.xlsx). Выберите расчётный файл.");
-  const W=buildWZ(); const data={"WZ_Комбинации":W.C,"WZ_Зоны":W.Z,"WZ_Элементы":W.E};
-  let {wb,rels}=await sheetInfo(ents,"x");
-  if(!/PR_QP/.test(wb)||!/cpi_pos/.test(wb)) throw new Error("Это не калькулятор EN 1991-1-4: нет имён PR_QP и cpi_pos. Выберите файл калькулятора.");
-  let ct=await entryText(ents.find(e=>e.name==="[Content_Types].xml"));
-  const repl={}, adds=[];
-  let nSheet=Math.max(0,...names.map(n=>+((n.match(/^xl\/worksheets\/sheet(\d+)\.xml$/)||[])[1]||0)));
-  let nRid=Math.max(0,...[...rels.matchAll(/Id="rId(\d+)"/g)].map(m=>+m[1]));
-  let nId=Math.max(0,...[...wb.matchAll(/sheetId="(\d+)"/g)].map(m=>+m[1]));
-  for(const nm of WZ_SHEETS){
-    const info=await sheetInfo(ents,nm); const xml=sheetXml(data[nm],WZW[nm]);
-    if(info.path) repl[info.path]=xml;
-    else { nSheet++; nRid++; nId++;
-      wb=wb.replace("</sheets>",`<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="${nm}" sheetId="${nId}" r:id="rId${nRid}"/></sheets>`);
-      rels=rels.replace("</Relationships>",`<Relationship Id="rId${nRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${nSheet}.xml"/></Relationships>`);
-      ct=ct.replace("</Types>",`<Override PartName="/xl/worksheets/sheet${nSheet}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`);
-      adds.push([`xl/worksheets/sheet${nSheet}.xml`,xml]); }
-  }
-  // исходные площадки и здания — в ячейки ввода калькулятора
-  const B=allBlocks(), g=geomOf(B), st=S.site||{};
-  const inputs={"1_Исходные":{D7:st.zone||"III",D8:+st.vb0man||60,D22:TERR[+(st.terr??2)][0],D23:"Нет",D33:"Нет (co = 1)",D58:r3(g.x1-g.x0),D59:r3(g.y1-g.y0),D60:r3(g.hE),D61:r3(g.hT),D64:Math.max(50,Math.ceil(g.hT)+10)},
-    "7.2.9_Внутр":{D5:st.cpi==="manual"?"Ввести вручную":"Не определено: +0,2 / −0,3",D6:+(st.cpiP??0.2),D7:+(st.cpiN??-0.3)},
-    "6_cscd":{D13:st.cscd==="calc"?"Авто: 6.2 → 1,0, иначе Прил. B":"cscd = 1,0 (6.2)"}};
-  for(const [sh,cells] of Object.entries(inputs)){
-    const info=await sheetInfo(ents,sh); if(!info.path) throw new Error("В калькуляторе нет листа «"+sh+"». Возьмите исходный файл калькулятора.");
-    let x=await entryText(ents.find(e=>e.name===info.path));
-    for(const [ref,v] of Object.entries(cells)) x=setCell(x,ref,v);
-    repl[info.path]=x;
-  }
-  wb = /<calcPr[^>]*>/.test(wb) ? wb.replace(/<calcPr([^>]*?)\/?>/,(m,a)=>`<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/,"")} fullCalcOnLoad="1"/>`) : wb.replace("</workbook>",'<calcPr fullCalcOnLoad="1"/></workbook>');
-  repl["xl/workbook.xml"]=wb; repl["xl/_rels/workbook.xml.rels"]=rels; repl["[Content_Types].xml"]=ct;
-  const cc=ents.find(e=>e.name==="xl/calcChain.xml"); // цепочка пересчёта будет построена заново
-  const ents2=cc?ents.filter(e=>e!==cc):ents;
-  if(cc){ ct=ct.replace(/<Override PartName="\/xl\/calcChain\.xml"[^>]*\/>/,""); repl["[Content_Types].xml"]=ct; rels=rels.replace(/<Relationship [^>]*Target="calcChain\.xml"\/>/,""); repl["xl/_rels/workbook.xml.rels"]=rels; }
-  return {bytes:zipPatch2(ents2,repl,adds),n:W.n,zones:W.Z.length-1,elems:W.E.length-1};
 }
 async function readSheet(ents,name,shared){
   const info=await sheetInfo(ents,name); if(!info.path) return null;
@@ -1314,24 +1202,6 @@ async function readSheet(ents,name,shared){
   }
   return out;
 }
-async function readResults(u8){
-  const ents=readZip(u8);
-  const ss=ents.find(e=>e.name==="xl/sharedStrings.xml"); let shared=[];
-  if(ss){const d=new DOMParser().parseFromString(await entryText(ss),"application/xml"); shared=[...d.getElementsByTagName("si")].map(si=>[...si.getElementsByTagName("t")].map(t=>t.textContent).join(""));}
-  const C=await readSheet(ents,"WZ_Комбинации",shared), Z=await readSheet(ents,"WZ_Зоны",shared), E=await readSheet(ents,"WZ_Элементы",shared);
-  if(!C||!Z||!E) throw new Error("В файле нет листов WZ_Комбинации / WZ_Зоны / WZ_Элементы. Сначала запишите в него данные на шаге 4.");
-  const num=v=>typeof v==="number"?v:null; const cols=["Q","R","S","T","U","V","W","X"], qc=["J","K","L","M","N","O","P","Q"];
-  const combos=C.slice(1).filter(r=>r.A&&typeof r.G==="number").map(r=>({n:r.G,tag:r.A,sc:r.C,cpi:r.D,col:(+r.E)-1,
-    name:r.B, desc:`Комбинация ${r.G}. ${r.B}; ${r.D}; кровля ${r.C} (F,G,H вар.${String(r.C)[0]}, I,J вар.${String(r.C)[2]})`})).sort((a,b)=>a.n-b.n);
-  if(!combos.length) throw new Error("Лист WZ_Комбинации пуст. Пересчитайте файл в Excel (F9), сохраните и загрузите снова.");
-  const zones=Z.slice(1).filter(r=>r.B).map(r=>({tag:r.A,code:r.B,surf:r.C,letter:r.D,ze:num(r.F),zi:num(r.G),cpe1:num(r.J),cpe2:num(r.K),bounds:r.L,qp:num(r.M),qpzi:num(r.N),k:num(r.O),cscd:num(r.P),w:cols.map(k=>num(r[k]))}));
-  const elems=E.slice(1).filter(r=>r.A).map(r=>({tag:r.A,type:r.B,el:r.C,surf:r.D,span:r.E,from:num(r.F),to:num(r.G),B:num(r.H),zones:r.I,q:qc.map(k=>num(r[k])),id:r.R}));
-  if(zones.every(z=>z.qp==null)) throw new Error("Файл не пересчитан. Откройте его в Excel, нажмите F9, сохраните и загрузите снова.");
-  return {combos,zones,elems};
-}
-
-
-
 // ================= РАСЧЁТНЫЙ ФАЙЛ EXCEL (формат «Корпус нейтрализации», все значения — формулами) =================
 const XS={def:0,head:1,num:2,inp:3,txt:4,title:5,num3:6,block:7,wrap:8,key:9,qW:10,qR:11};
 const cT=(v,s=XS.txt)=>({t:"s",v,s}), cN=(v,s=XS.num)=>({t:"n",v,s}), cF=(f,s=XS.num)=>({t:"f",v:f,s});
@@ -2175,16 +2045,8 @@ const ZCOL={A:["#ef9a9a",11],B:["#ffcc80",31],C:["#fff59d",51],D:["#90caf9",151]
 const zKey=l=>ZCOL[l]?l:ZCOL[String(l||"").charAt(0)]?String(l).charAt(0):null;
 function zoneColor(l){ const k=zKey(l); return k?ZCOL[k][0]:"var(--grid)"; }
 function zoneAci(l){ const k=zKey(l); return k?ZCOL[k][1]:9; }
-function zoneLegend(letters,x,y,fs){ let g=`<g font-size="${fs}" font-family="var(--f-mono)">`; let cx=x;
-  [...new Set(letters)].filter(zKey).sort().forEach(l=>{ g+=`<rect x="${cx}" y="${y-fs*0.8}" width="${fs*1.1}" height="${fs*1.1}" fill="${zoneColor(l)}" stroke="var(--ink)" stroke-width="0.5" vector-effect="non-scaling-stroke"/><text x="${cx+fs*1.4}" y="${y+fs*0.15}" fill="var(--ink)">${esc(l)}</text>`; cx+=fs*(2.2+String(l).length*0.7); });
-  return g+"</g>"; }
 function zoneLegendHtml(ls){ const u=[...new Set(ls)].filter(zKey).sort(); if(!u.length) return "";
   return `<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px">Зоны: ${u.map(l=>`<span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:14px;height:14px;background:${zoneColor(l)};border:1px solid var(--ink)"></i>${esc(l)}</span>`).join("")}</div>`; }
-function cpeColor(v){
-  if(v==null) return "var(--grid)";
-  const a=Math.min(1,Math.abs(v)/1.8)*0.6+0.12;
-  return `color-mix(in srgb, ${v<0?"var(--suct)":"var(--press)"} ${Math.round(a*100)}%, transparent)`;
-}
 // значок системы координат: X — вправо, Y — вниз; начало 0;0 — левый верхний угол здания
 function xyGlyph(px,py,L,fs,ox,oy){
   const ah=L*0.22, c="var(--accent)";
@@ -2291,9 +2153,6 @@ function mainCut(along){
   const hits=v=>B.filter(b=>along?(v>=b.y&&v<=b.y+b.Ly):(v>=b.x&&v<=b.x+b.Lx)).length;
   cand.sort((a,c)=>(hits(c)-hits(a))||(Math.abs(a-mid)-Math.abs(c-mid)));
   return (along?"X@":"Y@")+r6(cand[0]);
-}
-function secSelect(){
-  return `<label class="f" style="max-width:240px">Разрез<select id="secSel" data-act="secSel"><option value="Y" ${S.secDir!=="X"?"selected":""}>поперёк здания</option><option value="X" ${S.secDir==="X"?"selected":""}>вдоль здания</option></select></label>`;
 }
 function sectionSVG(groups,v){
   const B=allBlocks(); v=v||mainCut(S.secDir==="X");
@@ -2512,7 +2371,6 @@ const ICONS={"add": "<path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z\"/>", "air": 
 // ================= ИНТЕРФЕЙС: рабочее окно =================
 const COMB_LBL=["1/1 cpi+","1/1 cpi−","1/2 cpi+","1/2 cpi−","2/1 cpi+","2/1 cpi−","2/2 cpi+","2/2 cpi−"];
 const IC=n=>ICONS[n]?`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`:"";
-const LEG=`<div class="legend"><span><i class="sw" style="background:var(--grid);opacity:.5"></i>закрыто соседним корпусом</span><span>штрих — зона «пересмотреть», ✓ — принята</span></div>`;
 const f3=v=>String(+(+v).toFixed(3)).replace(".",",");
 const chainTxt=a=>{ const o=[]; a.forEach(v=>{ const l=o[o.length-1]; if(l&&Math.abs(l[0]-v)<1e-6) l[1]++; else o.push([v,1]); }); return o.map(([v,n])=>n>1?f3(v)+"×"+n:f3(v)).join(" + "); };
 function qpScreen(z){ return qpAt(siteConsts(),z); }
@@ -2548,7 +2406,7 @@ function siteIssues(){ const st=S.site||{}, zr=ZONES_RK.find(z=>z[0]===st.zone)|
   return zr[1]===0&&!(+String(st.vb0man??"").replace(",",".")>0)?[[1,"Площадка: не задана основная базовая скорость ветра vb,0 («"+(st.vb0man??"")+"») — при ручном вводе района укажите vb,0 > 0, м/с. Без неё нагрузки нулевые."]]:[]; }
 
 // ---- история правок (Ctrl+Z / Ctrl+Y)
-const DATA_KEYS=["title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","src"];
+const DATA_KEYS=["title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","dome","src"];
 const HIST={u:[],r:[],last:null};
 function dataSnap(){ const o={}; DATA_KEYS.forEach(k=>o[k]=S[k]); return JSON.stringify(o); }
 function track(){ snowSt(); /* снег по умолчанию — до снимка, иначе первый вход в «Снег» даёт пустой шаг отмены */ const d=dataSnap(); if(HIST.last!=null&&d!==HIST.last){ projSave(); HIST.u.push([HIST.last,HIST.pid]); if(HIST.u.length>150) HIST.u.shift(); HIST.r=[]; } HIST.last=d; HIST.pid=S.pid; }
@@ -2556,7 +2414,6 @@ function applyData(o){ DATA_KEYS.forEach(k=>{ if(k in o) S[k]=o[k]; else delete 
 function histGo(back){ const A=back?HIST.u:HIST.r, Bk=back?HIST.r:HIST.u; if(!A.length) return; Bk.push([HIST.last,S.pid]); const [d,pid]=A.pop(); applyData(JSON.parse(d)); if(pid) S.pid=pid; HIST.last=d; HIST.pid=S.pid; projSave(); HIST.silent=true; render(); toast(back?"Правка отменена":"Правка возвращена"); }
 
 // ================= ВЕРХНЯЯ СТРОКА =================
-function modeSegHTML(cls){ return `<div class="seg ${cls}" title="Что считаем">${[["wind","air","Ветер"],["snow","ac_unit","Снег"],["posts","view_column","Стойки"]].map(([k,i,t])=>`<button class="${(S.mode||"wind")===k?"on":""}" data-act="mode" data-v="${k}">${IC(i)} ${t}</button>`).join("")}</div>`; }
 function viewTop(){
   const st=S.site||{}, B=allBlocks(), hTop=Math.max(...B.map(b=>b.ridge));
   const xl=S.exportKey?(S.exportKey===stateKey()?"актуален":"устарел"):"";
@@ -2792,10 +2649,7 @@ function windCompass(B){ const has=d=>S.cases.find(c=>c.dir===d), g=geomOf(B), W
   return `<div class="compass">${btn("N","n")}${btn("W","w")}<svg viewBox="${-w/2-6} ${-h/2-6} ${w+12} ${h+12}" style="grid-area:c" aria-hidden="true"><g fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2">${fp}</g></svg>${btn("E","e")}${btn("S","s")}</div>`; }
 function sideWind(){
   const B=allBlocks(), SI=symInfo(), has=d=>S.cases.find(c=>c.dir===d);
-  const dirs=["N","S","W","E"].map(d=>`<button class="chip ${has(d)?"on":""}" data-act="toggleDir" data-v="${d}" aria-pressed="${!!has(d)}">${has(d)?IC("check"):IC("add")}Ветер на ось ${esc(wallLabel(B,d))} ${SIDE_ARROW[d]}</button>`).join("");
   const R=calcAll();
-  const info=S.cases.map(cc=>{ const G=computeCase(cc).find(G=>!G.isLine&&!G.isSide)||computeCase(cc)[0]; const nC=R.combos.filter(x=>x.tag===caseTag(cc)).length; const mir=SI.on&&SI.mirror[cc.id];
-    return `<tr class="click ${cc.id===S.curCase?"sel":""}" data-act="pickCase" data-id="${cc.id}"><td>${caseTag(cc)}</td><td class="num">${fmt(G.hd)}</td><td class="num">${fmt(G.e,1)}</td><td class="num">${fmt(qpScreen(G.hW),3)}</td><td class="num">${mir?'<span class="pill">зеркало</span>':nC}</td></tr>`; }).join("");
   const warnHD=[...new Set(S.cases.flatMap(cc=>computeCase(cc).filter(G=>G.hd>5).map(G=>caseTag(cc)+": "+G.name+", h/d = "+fmt(G.hd))))];
   return `<div class="sec"><h3>Направления ветра</h3>${windCompass(B)}
     ${S.cases.length?`<div class="fhint" style="text-align:center">${S.cases.length} ${S.cases.length===1?"направление":S.cases.length<5?"направления":"направлений"} · комбинаций <b>${R.combos.length}</b></div>`:`<div class="msg">Отметьте хотя бы одно направление ветра.</div>`}
