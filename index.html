@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Зоны ветрового давления</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* Рабочее окно: слева панель параметров, справа чертёж во всю ширину; расчёт — сразу, Excel — для проверки. Тёплые нейтральные тона, один синий акцент. */
 :root{
@@ -441,6 +441,100 @@ details.box>summary .sv{max-width:45%}
 .canvas #v3 [data-zid]{opacity:1!important}
 .sarea.full .canvas svg.plan{max-height:none!important}
 @media (max-width:980px){ .stage.cv .sarea.full .canvas{padding-top:0} }
+/* ===== Минимал: модель во весь экран, внизу командная строка, панели — по запросу ===== */
+body.mn{ --f-body:"Inter","Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"Inter","IBM Plex Mono",ui-monospace,monospace;
+  --bg:#eef1f5; --panel:#ffffff; --ink:#0f172a; --muted:#5b6474; --faint:#596273; --line:#e3e7ee; --soft:#f1f4f8; --sunken:#f7f9fc; --field:#f1f4f8;
+  --accent:#0f172a; --accent-hover:#1e293b; --accent-soft:#e8edf5; --on-accent:#fff; --hl:#2563eb;
+  --glass:rgb(255 255 255/.86); --sh:0 10px 30px rgb(15 23 42/.10),0 0 0 1px rgb(15 23 42/.05); --shb:0 24px 60px rgb(15 23 42/.16),0 0 0 1px rgb(15 23 42/.05);
+  background:radial-gradient(1400px 800px at 50% 38%,#ffffff 0%,#eef1f5 70%) fixed; overflow:hidden }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) body.mn{ --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#9aa4b2; --faint:#9aa4b2; --line:#262d36; --soft:#1d232c; --sunken:#11161d; --field:#1d232c;
+  --accent:#e6edf3; --accent-hover:#fff; --accent-soft:#232b36; --on-accent:#0d1117; --glass:rgb(22 27 34/.86); --sh:0 10px 30px rgb(0 0 0/.45),0 0 0 1px rgb(255 255 255/.06); --shb:0 24px 60px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.06);
+  background:radial-gradient(1400px 800px at 50% 38%,#1a212b 0%,#0d1117 70%) fixed } }
+body.mn #app{position:fixed;inset:0}
+body.mn .top{position:fixed;left:0;right:0;top:0;height:64px;background:none;border:0;padding:0 24px;z-index:30;pointer-events:none}
+body.mn .top>*{pointer-events:auto} body.mn .top h1{font:600 15.5px var(--f-body)} body.mn .top h1::before{width:11px;height:11px;border-radius:50%;background:var(--ink)}
+body.mn .top .proj{border:0;padding-left:4px;color:var(--muted);font-weight:400}
+body.mn .top .acts>button.b:not(.p),body.mn .top .menu>summary{background:var(--glass);box-shadow:var(--sh);border:0;border-radius:99px;min-height:38px;padding:0 15px;backdrop-filter:blur(10px)}
+body.mn .top .acts>button.icon{padding:0;width:38px}
+body.mn .top button.p{background:var(--ink);color:var(--panel);border:0;border-radius:99px;min-height:38px;padding:0 18px;box-shadow:var(--sh)}
+body.mn .app{display:block;height:100%}
+/* сцена */
+body.mn .stage{position:fixed;inset:0;display:block}
+body.mn .sarea{position:absolute;inset:0;padding:80px 300px 110px 120px;overflow:auto}
+body.mn .sarea.full{padding:0;overflow:hidden}
+body.mn .sarea.full .canvas,body.mn .stage.cv .sarea.full .canvas{background:none!important;padding:56px 250px 96px 100px;border:0;height:100%}
+body.mn .stage.cv .sarea.full .canvas svg.plan{background:none}
+/* док видов слева */
+body.mn .sbar,body.mn .stage.cv .sbar{position:fixed;left:22px;top:50%;transform:translateY(-50%);right:auto;z-index:20;display:flex;flex-direction:column;gap:10px;align-items:stretch;padding:0;background:none;border:0;pointer-events:auto;max-height:calc(100vh - 200px);overflow:visible;flex-wrap:nowrap}
+body.mn .sbar>span[style*="flex:1"]{display:none}
+body.mn .sbar .seg,body.mn .sbar .chips{flex-direction:column;background:var(--glass);border:0;border-radius:22px;padding:7px;gap:4px;box-shadow:var(--sh);backdrop-filter:blur(10px);flex-wrap:nowrap}
+body.mn .sbar .seg button{display:grid;justify-items:center;gap:2px;width:58px;min-height:52px;padding:6px 2px;border-radius:15px;font-size:11px;color:var(--muted)}
+body.mn .sbar .seg button .ic{width:20px;height:20px}
+body.mn .sbar .seg button.on{background:var(--ink);color:var(--panel)}
+body.mn .sbar .chip{justify-content:center;min-height:32px;border-radius:11px;font-size:12px;padding:2px 6px;width:58px;overflow:hidden;white-space:nowrap}
+body.mn .sbar .chip.on{background:var(--hl);color:#fff}
+body.mn .sbar .chips .menu>summary{justify-content:center;min-height:32px;border:0;background:none}
+body.mn .sbar .chips .menu .pop{left:70px;right:auto;top:0}
+body.mn .sbar button.tog,body.mn .sbar .menu>summary.b{width:72px;min-height:44px;justify-content:center;border:0;border-radius:18px;background:var(--glass);box-shadow:var(--sh);padding:0}
+body.mn .sbar button.tog .tl,body.mn .sbar .menu>summary .tl{display:none!important}
+body.mn .sbar button.tog.on{background:var(--hl);color:#fff}
+body.mn .sbar .menu .pop{left:84px;right:auto;top:auto;bottom:0}
+body.mn .sbar>.hint{display:none}
+/* итоги справа */
+body.mn .foot{position:fixed;right:28px;top:50%;transform:translateY(-50%);width:230px;display:grid;gap:20px;background:none;border:0;padding:0;z-index:15;color:var(--muted)}
+body.mn .foot .r1 span{display:block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+body.mn .foot .r1 b{display:block;font:300 42px/1.08 var(--f-body);letter-spacing:-.03em;color:var(--ink)} body.mn .foot .r1 b small{font-size:14px;margin-left:5px;color:var(--muted);letter-spacing:0}
+body.mn .foot .r1.neg b{color:#dc2626} body.mn .foot .r1.acc b{color:#0891b2} body.mn .foot .r1 i{font-style:normal;font-size:13px;color:var(--muted)}
+body.mn .foot .st{font-size:12.5px;margin:0;color:var(--muted)}
+body.mn.hassel .foot{display:none}
+/* командная строка */
+body.mn .rail.cmd{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:25;display:flex;flex-direction:row;gap:6px;align-items:center;padding:7px;border-radius:24px;background:var(--glass);box-shadow:var(--shb);backdrop-filter:blur(14px);border:0;max-width:calc(100vw - 40px);overflow-x:auto;scrollbar-width:none}
+body.mn .rail.cmd button{display:flex;align-items:center;gap:7px;flex:none;border:0;border-radius:17px;padding:0 15px;min-height:44px;background:var(--soft);font:500 14.5px var(--f-body);color:var(--ink);cursor:pointer;white-space:nowrap;position:relative}
+body.mn .rail.cmd button em{font-style:normal;color:var(--muted);font-weight:400}
+body.mn .rail.cmd button:hover{background:var(--accent-soft)}
+body.mn .rail.cmd button.on{background:var(--ink);color:var(--panel)} body.mn .rail.cmd button.on em{color:color-mix(in srgb,var(--panel) 65%,transparent)}
+body.mn .rail.cmd button.cur{box-shadow:inset 0 0 0 1.5px var(--ink)}
+body.mn .rail.cmd .pk{background:none;color:var(--muted);font-size:12.5px;padding:0 10px} body.mn .rail.cmd .pk .ic{width:17px;height:17px}
+body.mn .rail.cmd .pl.ic{padding:0;width:44px;justify-content:center}
+body.mn .rail.cmd .rerr{position:absolute;top:-5px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font:600 11px/18px var(--f-body);padding:0 5px}
+/* панель настроек — по запросу, над сценой */
+body.mn .side{position:fixed;left:110px;top:76px;bottom:104px;width:410px;z-index:22;border:0;border-radius:24px;background:var(--panel);box-shadow:var(--shb);display:flex;flex-direction:column;overflow:hidden;animation:popIn .16s ease-out}
+@keyframes popIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body.mn .shead{padding:18px 20px 6px} body.mn .shead h2{font-size:20px;font-weight:600}
+body.mn .shead .px{width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--muted);font-size:14px;justify-content:center;padding:0}
+body.mn .sbody{padding:8px 20px 22px}
+body.mn .seg{box-shadow:none}
+/* карточка зоны, легенда, масштаб */
+body.mn .canvas .zcard{position:fixed;top:76px;right:24px;bottom:104px;width:340px;border-radius:24px;box-shadow:var(--shb);z-index:21}
+body.mn .cleg{position:fixed;left:auto;right:28px;bottom:110px;max-width:520px!important;white-space:nowrap;border:0;border-radius:16px;box-shadow:var(--sh);background:var(--glass)}
+body.mn.hassel .cleg{display:none}
+body.mn .zoom{position:fixed;right:28px;top:84px;bottom:auto;display:flex;flex-direction:row;border:0;border-radius:99px;box-shadow:var(--sh);background:var(--glass);overflow:hidden}
+body.mn .zoom button{width:38px;height:38px;border:0} body.mn .zoom button+button{border-top:0;border-left:1px solid var(--line)}
+body.mn .toast{bottom:auto;top:78px}
+body.mn .stage .inerr{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:26;margin:0}
+/* палитра команд */
+body.mn .pal{position:fixed;inset:0;z-index:60;background:rgb(15 23 42/.22);display:grid;place-items:start center;padding-top:16vh}
+body.mn .pbox{width:min(620px,92vw);background:var(--panel);border-radius:20px;box-shadow:var(--shb);overflow:hidden;display:grid}
+body.mn .pbox input{border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:17px;padding:18px 20px;background:none;min-height:0}
+body.mn .plist{max-height:46vh;overflow:auto;padding:6px;display:grid}
+body.mn .plist button{text-align:left;border:0;background:none;padding:11px 14px;border-radius:12px;font:14.5px var(--f-body);color:var(--ink);cursor:pointer}
+body.mn .plist button.hi,body.mn .plist button:hover{background:var(--soft)}
+body.mn .pbox .fhint{padding:8px 16px 12px}
+/* телефон и узкие окна */
+@media (max-width:980px){
+  body.mn{overflow:auto} body.mn #app{position:static} body.mn .top{position:sticky;background:var(--glass);backdrop-filter:blur(10px);height:56px;padding:0 10px}
+  body.mn .stage{position:static} body.mn .sarea,body.mn .sarea.full{position:static;padding:8px} body.mn .sarea.full .canvas,body.mn .stage.cv .sarea.full .canvas{padding:0;height:auto}
+  body.mn .sbar,body.mn .stage.cv .sbar{position:static;transform:none;flex-direction:row;flex-wrap:wrap;padding:8px;max-height:none} body.mn .sbar .seg,body.mn .sbar .chips{flex-direction:row;flex-wrap:wrap}
+  body.mn .sbar .seg button{width:auto;min-width:52px} body.mn.haspop .sbar{opacity:1;pointer-events:auto}
+  body.mn .foot{position:static;transform:none;width:auto;display:flex;flex-wrap:wrap;gap:14px 24px;padding:10px 14px 110px} body.mn .foot .r1 b{font-size:28px}
+  body.mn .side{position:static;margin:8px 8px 96px;width:auto;max-height:none;animation:none} body.mn .side .sbody{overflow:visible} body.mn .foot{padding-bottom:16px}
+  body.mn .canvas .zcard{position:absolute;left:8px;right:8px;top:8px;bottom:auto;width:auto;max-height:75%}
+  body.mn .cleg{position:absolute;right:auto;left:10px;bottom:10px} body.mn .zoom{position:absolute;top:auto;bottom:10px;right:10px}
+  body.mn .rail.cmd{bottom:12px;left:8px;right:8px;transform:none;max-width:none}
+}
+body.mn.haspop .sarea:not(.full){padding-left:540px}
+@media (max-width:980px){ body.mn.haspop .sarea:not(.full){padding-left:8px} }
+@media (max-width:980px){ body.mn .sbar .menu .pop,body.mn .sbar .chips .menu .pop{left:auto;right:0;top:calc(100% + 6px);bottom:auto} body.mn .sbar .menu{position:relative} }
 </style>
 <!-- база норм: все таблицы, коэффициенты и графики СП РК / НП — в папке norms/ (см. norms/README.md) -->
 <script src="norms/core.js"></script><script src="norms/wind.js"></script><script src="norms/snow.js"></script><script src="norms/sortament.js"></script><script src="norms/figs.js"></script>
@@ -539,7 +633,7 @@ function exampleState(){
   const s = {
     v:6, tab:"building", curCase:null, selZone:null, filter:"all", rcase:null,
     frames:"X",
-    hstrip:4, hMode:"top", ziMode:"all", rule:"max", kCorr:"yes", kDef:4, roundStep:0.5, cpe1:"yes", sym:"auto", view:"plan", secDir:"Y", results:null, rcomb:null, src:null,
+    hstrip:4, hMode:"top", ziMode:"all", rule:"max", kCorr:"yes", kDef:4, roundStep:0.5, cpe1:"yes", sym:"auto", view:"3d", secDir:"Y", results:null, rcomb:null, src:null,
     site:{zone:"III",vb0man:60,terr:2,cpi:"undef",cpiP:0.2,cpiN:-0.3,cpiMu:0.5,cpiHd:0.25,cpiR:2,cpiCpe:0.8,oro:"no",oroH:20,oroLu:200,oroLd:200,oroX:0,cscd:"one",cscdV:1,cscdMe:50000,fr:"0.04"},
     blocks:[
       {id:"b1",name:"Корпус",x:0,y:12,sx:"6*9",sy:"7.75, 6, 6, 6, 7.75",nx0:1,ly0:"С",lyc:"С,Д,Е,F,G,К",lxc:"",h:33.05,roof:"gableX",alpha:5.776,hi:"S",eave:"sharp",hp:1,r:1,beta:45,purlDir:"X",purl:"0; 2.322; 4.697; 7.697; 10.697; 13.697; 16.447; 16.947; 19.697; 22.697; 25.697; 28.697; 31.072; 33.394"},
@@ -2428,7 +2522,7 @@ function viewTop(){
 </div></details>
     <details class="menu"><summary class="b icon" title="Подсказки">${IC("help")}</summary><div class="pop" style="min-width:320px;padding:10px 12px;gap:6px;font-size:13px">
      <b>Мышь</b><span class="hint">Клик — зона, колонна или прогон · колесо — масштаб · перетаскивание — сдвиг (в 3D — поворот) · наведение на зону подсвечивает её элементы</span>
-     <b>Клавиши</b><span class="hint">1–6 — виды · Alt+1…7 — разделы слева · ← → — направления ветра · Esc — снять выбор · Ctrl+Z / Ctrl+Y — отмена и возврат · Ctrl+S — сохранить проект</span>
+     <b>Клавиши</b><span class="hint">1–6 — виды · Alt+1…7 — разделы · Ctrl+K — поиск команды · ← → — направления ветра · Esc — снять выбор · Ctrl+Z / Ctrl+Y — отмена и возврат · Ctrl+S — сохранить проект</span>
      <b>Файлы</b><span class="hint">Перетащите в окно: .dxf — план, .json — проект, .xlsx — сверка с Excel, .txt — сверка с ЛИРА-САПР</span>
      <button class="b" data-act="view" data-v="help" style="justify-self:start;margin-top:4px">${IC("help")}Открыть инструкцию</button></div></details>
     ${S.mode==="posts"?"":`<button class="b p" data-act="dxfOut" title="${S.mode==="snow"?"Схемы снега":"Схемы зон и нагрузки по всем комбинациям"} — для ЛИРА-САПР">${IC("draw")}<span class="lbl">DXF ${S.mode==="snow"?"снега":"ветра"}</span></button>`}
@@ -2448,15 +2542,28 @@ function goSec(k){ S.sec=k; S.selZone=null; S.selEl=null; S.snowPt=null; IMP=nul
   else if(k==="snow"){ S.mode="snow"; S.side="wind"; if(S.view==="walls") S.view="plan"; }
   else if(k==="posts"){ S.mode="posts"; postsSt(); S.side="posts"; S.view="plan"; }
   else { if(S.mode==="posts") S.mode="wind"; S.side=k==="site"?"site":"building"; if(k==="out"&&S.view!=="lira") S.view="loads"; } }
-function viewRail(){ const k=secOf(), ic=issueCount(), se=siteIssues().length;
-  const badge={building:ic.e-se?`<span class="rerr">${ic.e-se}</span>`:ic.w?`<span class="rdot" title="Есть замечания"></span>`:"",site:se?`<span class="rerr">${se}</span>`:"",wind:S.cases.length?"":`<span class="rerr" title="Нет направлений ветра">!</span>`,snow:"",posts:"",out:S.exportKey&&S.exportKey!==stateKey()?`<span class="rdot" title="Excel устарел"></span>`:""};
-  return `<nav class="rail" aria-label="Разделы">${SECS.map(([s2,i,t],n)=>`<button class="${k===s2?"on":""}" data-act="sec" data-v="${s2}" title="${t} (Alt+${n+1})"><span class="num">${n+1}</span>${IC(i)}<span>${t}</span>${badge[s2]||""}</button>`).join("")}
-   <hr><button class="${k==="help"?"on":""}" data-act="sec" data-v="help" title="Инструкция и база норм">${IC("help")}<span>Инструкция</span></button>
-   <span class="sp"></span><button data-act="sideTog" title="${S.noSide?"Показать панель":"Скрыть панель — больше места чертежу"}">${IC("vertical_split")}<span>${S.noSide?"Панель":"Скрыть"}</span></button></nav>`; }
-function viewSide(){ const k=secOf(); if(k==="help") return "";
+function pillSum(k){ const B=allBlocks(), st=S.site||{};
+  if(k==="building"){ const b=B[0]; if(!b) return "—"; const r={flat:"плоская",gableX:"двуск.",gableY:"двуск.",mono:"односк.",hip:"вальм.",vaultX:"свод",vaultY:"свод"}[b.roof]||""; const t=v=>String(+(+v).toFixed(1)).replace(".",","); return `${t(b.Lx)} × ${t(b.Ly)} · h ${t(b.h)}${r?" · "+r:""}${B.length>1?" +"+(B.length-1):""}`; }
+  if(k==="site"){ const t=(TERR[st.terr]||[""])[0].split(/\s/)[0]; return `${esc(st.zone||"")} · ${esc(t)}`; }
+  if(k==="wind"){ const c=curCase(); return c?`${caseTag(c)} ${SIDE_ARROW[c.dir]} ${esc(String(wallLabel(B,c.dir)))}`:"нет направлений"; }
+  if(k==="cpi"){ const C=cpiCalc?cpiCalc():null, K=siteConsts(); return `${fmt(K.cpiP,2).replace(/^(?!−)/,"+")} / ${fmt(K.cpiN,2)}`; }
+  if(k==="snow"){ const A=snowAll(), sc=A.schemes[S.snowSc|0]||A.schemes[0]; return sc?esc(sc.tag):"—"; }
+  if(k==="posts"){ const n=(S.posts||[]).length; return n?n+" шт.":"нет"; }
+  if(k==="out") return "Excel · DXF"; return ""; }
+function viewRail(){ const k=secOf(), ic=issueCount(), se=siteIssues().length, on=x=>S.pop&&k===x?"on":k===x&&!S.pop?"cur":"";
+  const badge={building:ic.e-se?`<span class="rerr">${ic.e-se}</span>`:"",site:se?`<span class="rerr">${se}</span>`:"",wind:S.cases.length?"":`<span class="rerr">!</span>`};
+  const pill=(x,t,v)=>`<button class="pl ${on(x)}" data-act="sec" data-v="${x}" title="${t} — открыть настройки"><em>${t}</em><b>${v}</b>${badge[x]||""}</button>`;
+  return `<nav class="rail cmd" aria-label="Разделы"><button class="pk" data-act="pal" title="Найти настройку или действие (Ctrl+K)">${IC("tune")}<span>Ctrl K</span></button>
+   ${pill("building","Здание",pillSum("building"))}${pill("site","Район",pillSum("site"))}${pill("wind","Ветер",pillSum("wind"))}<button class="pl ${S.pop&&k==="wind"?"":""}" data-act="sec" data-v="wind" title="Внутреннее давление — настройки ветра"><em>cpi</em><b>${pillSum("cpi")}</b></button>${pill("snow","Снег",pillSum("snow"))}${pill("posts","Сооружения",pillSum("posts"))}
+   <button class="pl ic ${k==="help"?"on":""}" data-act="sec" data-v="help" title="Инструкция и база норм">${IC("help")}</button></nav>`; }
+// палитра команд: всё, что можно сделать, — по названию
+const PAL=()=>[...SECS.map(([k,,t])=>[t+" — настройки","sec",k]),["Инструкция","sec","help"],["Вид: план","view","plan"],["Вид: разрез","view","sec"],["Вид: 3D","view","3d"],["Вид: развёртка стен","view","walls"],["Вид: таблица нагрузок","view","loads"],
+  ...["N","S","W","E"].map(d=>[`Ветер на ось ${wallLabel(allBlocks(),d)} ${SIDE_ARROW[d]} — вкл./выкл.`,"toggleDir",d]),["Скачать DXF ветра","dxfOut","wind"],["Скачать DXF снега","dxfOut","snow"],["Скачать расчёт Excel","dlBook",""],["Сверить с ЛИРА-САПР (.txt)…","liraIn",""],["Сохранить проект в файл","saveJson",""],["Открыть проект…","openJson",""],["Загрузить план DXF…","dxfIn",""],["Новое здание из шаблона…","view","tpl"]];
+function viewPal(){ if(!S.palOpen) return ""; return `<div class="pal" role="dialog" aria-label="Команды"><div class="pbox"><input id="palq" placeholder="Что сделать? Например: снег, DXF, ось К…" autocomplete="off"><div class="plist">${PAL().map(([t,a,v])=>`<button data-act="${a}" ${a==="dxfOut"?`data-m="${v}"`:`data-v="${v}"`} data-pal="${esc(t.toLowerCase())}">${esc(t)}</button>`).join("")}</div><div class="fhint">↑↓ Enter — выполнить · Esc — закрыть</div></div></div>`; }
+function viewSide(){ const k=secOf(); if(k==="help"||!S.pop) return "";
   const T={building:["Здание","корпуса, оси, кровли, прогоны и колонны"],site:["Площадка","район, местность, рельеф — общие для ветра и снега"],wind:["Ветер","направления, cpi, cs·cd, правила расчёта"],snow:["Снег","схемы, особые воздействия"],posts:["Сооружения","стойки, навесы, стены и ограждения, щиты, сферы, флаги"],out:["Выгрузка","Excel, DXF, сверка, проект"]}[k];
   const body=k==="site"?sideSite():k==="wind"?sideWind():k==="snow"?sideSnow():k==="posts"?sidePosts():k==="out"?sideOut():sideBuilding();
-  return `<aside class="side"><div class="shead"><div style="flex:1;min-width:0"><h2>${T[0]}</h2><div class="sub">${T[1]}</div></div><button class="b ghost icon" data-act="sideTog" title="Скрыть панель">${IC("vertical_split")}</button></div>
+  return `<aside class="side"><div class="shead"><div style="flex:1;min-width:0"><h2>${T[0]}</h2><div class="sub">${T[1]}</div></div><button class="b ghost icon px" data-act="sideTog" title="Закрыть (Esc)">✕</button><button class="hidden" data-x title="Скрыть панель">${IC("vertical_split")}</button></div>
    <div class="sbody">${body}</div></aside>`; }
 // раздел «Выгрузка»: всё, что уходит из программы, — в одном месте
 function sideOut(){ const k=stateKey(), ic=issueCount(), xl=S.exportKey?(S.exportKey===k?"актуален":"устарел — данные менялись после выгрузки"):"ещё не выгружался", chk=S.check&&S.check.key===k?S.check:null;
@@ -2662,6 +2769,7 @@ function sideWind(){
    ${domeBox()}`; }
 
 // ================= ПРАВАЯ ЧАСТЬ: чертёж и нагрузки =================
+const VIC={plan:"grid_view",sec:"swap_vert","3d":"view_in_ar",walls:"view_column",loads:"table_view",lira:"fact_check",help:"help"};
 function viewStage(){
   if(S.view==="help"&&!IMP){ const pv=S.prevView&&S.prevView!=="help"&&S.prevView!=="tpl"?S.prevView:"plan";
     return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Стойки и навесы"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div></div><div class="sarea">${viewHelp()}</div></section>`; }
@@ -2674,15 +2782,15 @@ function viewStage(){
   const snow=S.mode==="snow", modeSeg="";
   if(S.mode==="posts"&&!IMP) return viewPostsStage(modeSeg);
   if(snow){ const A=snowAll(); const sc=curSnow(); const vv=v==="walls"?"plan":v;
-    const sch=A.schemes.map((x,i)=>`<button class="chip ${x===sc?"on":""}" data-act="snowSc" data-v="${i}" title="${esc(x.tag+" — "+x.name)}">${x.tag}${x===sc||A.schemes.length<=3?" · "+esc(x.short):""}</button>`).join("");
+    const sch=A.schemes.map((x,i)=>`<button class="chip ${x===sc?"on":""}" data-act="snowSc" data-v="${i}" title="${esc(x.tag+" — "+x.name)}">${x.tag}</button>`).join("");
     let body;
     if(IMP) body=viewImport(); else if(vv==="lira"&&LIRA) body=viewLira(); else if(vv==="tpl") body=viewTemplates(); else if(vv==="help") body=viewHelp(); else if(vv==="loads") body=viewSnowLoads();
     else { const svg=vv==="3d"?view3d(null,null):vv==="plan"?snowPlanSVG():sectionSVG(null,S.secDir==="X"?mainCut(true):mainCut(false)); const card=snowCard();
       const leg=`<div class="legend"><span>s, кПа</span><span class="mono">${fmt(sc.smin)}</span><i style="display:inline-block;width:120px;height:9px;border-radius:5px;background:linear-gradient(90deg,hsl(205 55% 93%),hsl(193 70% 70%),hsl(180 85% 48%))"></i><span class="mono">${fmt(sc.smax)}</span><span>· sk = ${fmt(A.sk)} кПа</span></div>`;
       body=`<div class="canvas" id="cv">${svg}<div class="zoom"><button data-act="zin" title="Крупнее">+</button><button data-act="zout" title="Мельче">−</button><button data-act="zfit" title="Вписать">⤢</button>${vv==="3d"?`<button data-act="rot" data-v="-45" title="Повернуть влево">⟲</button><button data-act="rot" data-v="45" title="Повернуть вправо">⟳</button>`:""}</div>${card}<div class="cleg">${leg}</div>${card?"":`<div class="chint">Клик по кровле — откуда s · клик по прогону — q по всем схемам · ? — подсказки</div>`}</div>`; }
     const views2=[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"],...(LIRA?[["lira","ЛИРА"]]:[])];
-    return `<section class="stage${!IMP&&["plan","sec","3d"].includes(vv)?" cv":""}"><div class="sbar">${modeSeg}<div class="seg">${views2.map(([k,t],i)=>`<button class="${vv===k&&!IMP?"on":""}" data-act="view" data-v="${k}" title="${t} (${i+1})">${k==="help"?IC("help")+'<span class="tl2"> '+t+'</span>':t}</button>`).join("")}</div>
-      <div class="chips">${S.noSide?sch:`<span class="hint">${esc(sc.tag+" — "+sc.name)}</span>`}</div><span style="flex:1"></span>
+    return `<section class="stage${!IMP&&["plan","sec","3d"].includes(vv)?" cv":""}"><div class="sbar">${modeSeg}<div class="seg">${views2.map(([k,t],i)=>`<button class="${vv===k&&!IMP?"on":""}" data-act="view" data-v="${k}" title="${t} (${i+1})">${IC(VIC[k]||"grid_view")}<span>${t}</span></button>`).join("")}</div>
+      <div class="chips">${sch}</div><span style="flex:1"></span>
       ${vv==="sec"?`<div class="seg">${[["Y","поперёк"],["X","вдоль"]].map(([k,t])=>`<button class="${(S.secDir||"Y")===k?"on":""}" data-act="secDir" data-v="${k}">${t}</button>`).join("")}</div>`:""}
       ${vv==="plan"&&!IMP?`<button class="b tog ${S.lbl==="q"?"on":""}" data-act="lbl" data-v="${S.lbl==="q"?"letter":"q"}" title="q на прогонах">${IC("horizontal_rule")}<span class="tl">q на прогонах</span></button>`:""}</div>
      <div class="sarea ${!IMP&&["plan","sec","3d"].includes(vv)?"full":""}">${body}</div>${viewFoot()}</section>`; }
@@ -2704,7 +2812,7 @@ function viewStage(){
   const viewMenu=v==="plan"&&!IMP?`<details class="menu"><summary class="b" title="Вид: цвет и подписи на плане">${IC("palette")}<span class="tl">Вид</span></summary><div class="pop">
      <div class="fhint" style="padding:4px 10px">Цвет зон</div>${[["zone","Свой цвет у каждой зоны"],["w","По давлению w (синий — давление, красный — отсос)"]].map(([k,t])=>`<button class="b" data-act="cmode" data-v="${k}">${(S.cmode||"zone")===k?IC("check"):`<svg class="ic" viewBox="0 0 24 24"></svg>`}${t}</button>`).join("")}
      <div class="fhint" style="padding:8px 10px 4px">Подписи</div>${[["letter","Только буквы"],["cpe","cpe"],["w","w, кПа"],["q","q на элементах, кН/м"]].map(([k,t])=>`<button class="b" data-act="lbl" data-v="${k}">${(S.lbl||"letter")===k?IC("check"):`<svg class="ic" viewBox="0 0 24 24"></svg>`}${t}</button>`).join("")}</div></details>`:"";
-  return `<section class="stage${canvasView?" cv":""}"><div class="sbar">${modeSeg}<div class="seg">${views.map(([k,t])=>`<button class="${v===k&&!IMP?"on":""}" data-act="view" data-v="${k}" title="${t} (${views.findIndex(x=>x[0]===k)+1})">${k==="help"?IC("help")+'<span class="tl2"> '+t+'</span>':t}</button>`).join("")}</div>
+  return `<section class="stage${canvasView?" cv":""}"><div class="sbar">${modeSeg}<div class="seg">${views.map(([k,t])=>`<button class="${v===k&&!IMP?"on":""}" data-act="view" data-v="${k}" title="${t} (${views.findIndex(x=>x[0]===k)+1})">${IC(VIC[k]||"grid_view")}<span>${t}</span></button>`).join("")}</div>
     <div class="chips">${chips}${dirMenu}</div><span style="flex:1"></span>
     ${v==="sec"&&!c?`<div class="seg">${[["Y","поперёк"],["X","вдоль"]].map(([k,t])=>`<button class="${(S.secDir||"Y")===k?"on":""}" data-act="secDir" data-v="${k}">${t}</button>`).join("")}</div>`:""}
     ${(v==="sec"||v==="3d")&&!IMP&&c?tog(v==="sec"?"epure":"arr3",(v==="sec"?S.epure:S.arr3)!==false,"air","Эпюра w","Давление — синим к поверхности, отсос — красным от поверхности"):""}
@@ -2755,14 +2863,16 @@ function viewLoads(){
    ${es.length>cap?`<div class="fhint">Показаны первые ${cap} из ${es.length}. Полный список — в Excel и DXF.</div>`:""}
    <details><summary>Обозначения</summary><ul class="lst"><li>Кровля 1/2 — зоны F, G, H по варианту 1, I, J по варианту 2 (табл. 7.4a).</li><li>Стены: «на здание» — давление, «от здания» — отсос. Кровля: «прижим» и «отрыв», перпендикулярно скату.</li><li>* — в полосе элемента зоны разного знака, принято наибольшее по модулю.</li><li>A — грузовая площадь; при A < 10 м² cpe между cpe,1 и cpe,10 (рис. 7.2).</li></ul></details>`; }
 
-function viewFoot(){ if(S.mode==="snow"){ const A=snowAll(); return `<div class="foot"><span>Схем снега <b>${A.schemes.length}</b></span><span>s max <b>${fmt(Math.max(...A.schemes.map(x=>x.smax)))}</b> кПа</span><span>Прогоны/ригели max <b>${fmt(Math.max(...A.schemes.map(x=>x.qmax)))}</b> кН/м</span><span class="st">${IC("ac_unit")} снег: sk ${fmt(A.sk)} кПа, район ${esc(snowSt().region)}</span></div>`; }
-  const R=calcAll(), ic=issueCount(), k=stateKey();
+function viewFoot(){ const big=(lab,v,u,cls,sub)=>`<div class="r1 ${cls||""}"><span>${lab}</span><b>${v}<small>${u}</small></b>${sub?`<i>${sub}</i>`:""}</div>`;
+  if(S.mode==="snow"){ const A=snowAll(), sc=curSnow(); return `<div class="foot">${big(esc(sc.tag+" · "+sc.short),fmt(sc.smax),"кПа","acc","наибольшая s по кровле")}${big("Прогоны, ригели",fmt(sc.qmax),"кН/м")}<div class="st">Схем ${A.schemes.length} · sk ${fmt(A.sk)} кПа · район ${esc(snowSt().region)}</div></div>`; }
+  const R=calcAll(), ic=issueCount(), k=stateKey(), c=curCase();
   const isC=e=>e.type==="Колонна", byTag={}; R.elems.forEach(e=>(byTag[e.tag]=byTag[e.tag]||[]).push(e));
   let mc=0,mp=0; R.combos.forEach(x=>(byTag[x.tag]||[]).forEach(e=>{ const v=Math.abs(e.q[x.col]||0); if(isC(e)) mc=Math.max(mc,v); else mp=Math.max(mp,v); }));
+  let wz=null; if(c){ const tag=caseTag(c), col=curCol(c); R.zones.filter(z=>z.tag===tag).forEach(z=>{ const w=z.w[col]; if(wz==null||w<wz.w) wz={w,l:z.letter}; }); }
   const chk=S.check&&S.check.key===k?S.check:null;
-  const st=ic.e?`<span style="color:var(--err)">${IC("error")} ошибок в данных: ${ic.e}</span>`:chk?(chk.ok?`<span style="color:var(--ok)">${IC("verified")} совпадает с Excel</span>`:`<span style="color:var(--warn)">${IC("warning")} расхождение с Excel: ${chk.bad}</span>`)
-    :S.exportKey===k?`<span>${IC("table_view")} Excel актуален</span>`:S.exportKey?`<span style="color:var(--warn)">${IC("table_view")} Excel устарел</span>`:`<span>${IC("bolt")} расчёт в программе</span>`;
-  return `<div class="foot"><span>Комбинаций <b>${R.combos.length}</b></span><span>Колонны max <b>${R.combos.length?fmt(mc):"—"}</b> кН/м</span><span>Прогоны/ригели max <b>${R.combos.length?fmt(mp):"—"}</b> кН/м</span><span class="st">${st}</span></div>`; }
+  const st=ic.e?`<span style="color:var(--err)">ошибок в данных: ${ic.e}</span>`:chk?(chk.ok?`<span style="color:var(--ok)">совпадает с Excel</span>`:`<span style="color:var(--warn)">расхождение с Excel: ${chk.bad}</span>`):S.exportKey===k?"Excel актуален":S.exportKey?`<span style="color:var(--warn)">Excel устарел</span>`:"расчёт в программе";
+  return `<div class="foot">${c&&wz?big(`Ветер ${caseTag(c)} · на ось ${esc(String(wallLabel(allBlocks(),c.dir)))}`,fmt(wz.w),"кПа","neg",`наибольший отсос, зона ${esc(wz.l)}`):big("Ветер","—","","","нет направлений")}
+    ${big("Колонны",R.combos.length?fmt(mc):"—","кН/м")}${big("Прогоны",R.combos.length?fmt(mp):"—","кН/м")}<div class="st">Комбинаций ${R.combos.length} · ${st}</div></div>`; }
 
 // при ошибке ввода расчёт и чертёж держат последнее верное состояние корпусов; поле с ошибкой остаётся как введено
 let GOOD=null;
@@ -2779,8 +2889,9 @@ function render(){
   const a=document.activeElement, fid=a&&a.id, sel0=a&&a.selectionStart;
   const sb=$(".sbody"), sTop=sb?sb.scrollTop:0, ar=$(".sarea"), aTop=ar?ar.scrollTop:0;
   savePZ();
-  const sk0=secOf(), noside=S.noSide||sk0==="help";
-  $("#app").innerHTML=viewTop()+`<div class="app${noside?" noside":""}">${viewRail()}${viewSide()}${stageSafe()}</div>`;
+  secOf(); document.body.classList.add("mn"); document.body.classList.toggle("hassel",!!(S.selZone||S.selEl||S.snowPt)); document.body.classList.toggle("haspop",!!S.pop&&secOf()!=="help");
+  $("#app").innerHTML=viewTop()+`<div class="app">${stageSafe()}${viewSide()}${viewRail()}${viewPal()}</div>`;
+  if(S.palOpen){ const q=$("#palq"); if(q){ q.focus(); } }
   if($(".sbody")) $(".sbody").scrollTop=sTop; if($(".sarea")) $(".sarea").scrollTop=aTop;
   if(fid){ const el=document.getElementById(fid); if(el){ el.focus(); try{ if(sel0!=null) el.setSelectionRange(sel0,sel0); }catch(_){} } }
   const vk=(S.view||"plan")+"|"+!!IMP, sk=(S.selZone||"")+"|"+(S.selEl||"");
@@ -2838,6 +2949,10 @@ document.addEventListener("keydown",e=>{
   if((k==="z"||k==="я")&&!e.shiftKey&&!inField){ e.preventDefault(); histGo(true); }
   if(((k==="y"||k==="н")||((k==="z"||k==="я")&&e.shiftKey))&&!inField){ e.preventDefault(); histGo(false); }
 });
+document.addEventListener("input",e=>{ if(e.target.id!=="palq") return; const q=e.target.value.trim().toLowerCase(); let first=true; document.querySelectorAll(".plist button").forEach(b=>{ const ok=!q||q.split(/\s+/).every(w=>b.dataset.pal.includes(w)); b.hidden=!ok; b.classList.toggle("hi",ok&&first); if(ok) first=false; }); });
+document.addEventListener("keydown",e=>{ if(e.target.id!=="palq") return; const L=[...document.querySelectorAll(".plist button:not([hidden])")]; let i=L.findIndex(b=>b.classList.contains("hi"));
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); L.forEach(b=>b.classList.remove("hi")); i=(i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length; L[i]&&(L[i].classList.add("hi"),L[i].scrollIntoView({block:"nearest"})); }
+  if(e.key==="Enter"&&L[i<0?0:i]){ e.preventDefault(); L[i<0?0:i].click(); } });
 let fileMode=null;
 document.addEventListener("click",async e=>{
   const moved=DOWN&&Math.hypot(e.clientX-DOWN[0],e.clientY-DOWN[1])>5;
@@ -2852,8 +2967,10 @@ document.addEventListener("click",async e=>{
   if(a==="zin"){ PZ&&PZ.zoomIn(); return; } if(a==="zout"){ PZ&&PZ.zoomOut(); return; } if(a==="zfit"){ if(PZ){ PZ.resize(); PZ.fit(); PZ.center(); } return; }
   if(a==="undo") return histGo(true); if(a==="redo") return histGo(false);
   if(a==="side"){ S.side=b.dataset.v; S.sec=b.dataset.v==="posts"?"posts":b.dataset.v; }
-  if(a==="sec"){ goSec(b.dataset.v); }
-  if(a==="sideTog"){ S.noSide=!S.noSide; }
+  if(a==="sec"){ goSec(b.dataset.v); S.pop=b.dataset.v!=="help"; S.palOpen=false; }
+  if(a==="sideTog"){ S.pop=false; }
+  if(a==="pal"){ S.palOpen=!S.palOpen; }
+  if(b.closest(".pal")&&a!=="pal") S.palOpen=false;
   if(a==="et"){ S.et=b.dataset.v; }
   if(a==="view"&&b.dataset.v==="help"&&S.view!=="help") S.prevView=S.view;
   if(a==="view"){ if(b.dataset.v==="3d"&&S.view!=="3d"){ const cc=curCase(); if(cc) V3.az={S:35,N:215,W:-55,E:125}[cc.dir]; } S.view=b.dataset.v; IMP=null; if(!b.closest(".stage")) toStage(); }
@@ -3167,14 +3284,15 @@ document.addEventListener("drop",e=>{ const f=e.dataTransfer&&e.dataTransfer.fil
 document.addEventListener("keydown",e=>{
   const inField=/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||"");
   if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="s"||e.key.toLowerCase()==="ы")){ e.preventDefault(); $('[data-act="saveJson"]')&&$('[data-act="saveJson"]').click(); return; }
-  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-7]$/.test(e.code||"")){ const k=[...SECS.map(x=>x[0]),"help"][+e.code.slice(5)-1]; if(k){ e.preventDefault(); goSec(k); render(); } return; }
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-7]$/.test(e.code||"")){ const k=[...SECS.map(x=>x[0]),"help"][+e.code.slice(5)-1]; if(k){ e.preventDefault(); goSec(k); S.pop=k!=="help"; render(); } return; }
+  if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="k"||e.key.toLowerCase()==="л")){ e.preventDefault(); S.palOpen=!S.palOpen; render(); return; }
   if(inField||e.ctrlKey||e.metaKey||e.altKey) return;
   const V=S.mode==="snow"?["plan","sec","3d","loads","help","help"]:["plan","sec","3d","walls","loads","help"];
   if(/^[1-6]$/.test(e.key)){ if(V[+e.key-1]==="3d"&&S.view!=="3d"){ const cc=curCase(); if(cc) V3.az={S:35,N:215,W:-55,E:125}[cc.dir]; } S.view=V[+e.key-1]; IMP=null; render(); return; }
   if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&S.mode==="snow"){ const n=snowAll().schemes.length; S.snowSc=((S.snowSc|0)+(e.key==="ArrowRight"?1:n-1))%n; S.snowPt=null; e.preventDefault(); render(); return; }
   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ const i=S.cases.findIndex(c=>c.id===S.curCase); if(i<0) return; const n=S.cases[(i+(e.key==="ArrowRight"?1:S.cases.length-1))%S.cases.length]; e.preventDefault(); $(`[data-act="pickCase"][data-id="${n.id}"]`)?.click(); return; }
-  if(e.key==="Escape"){ S.selZone=null; S.selEl=null; S.snowPt=null; document.querySelectorAll("details.menu[open]").forEach(d=>d.open=false); render(); }
-  if(e.key==="?"){ toast("1–6 — виды · Alt+1…7 — разделы слева · ← → — направления ветра · Esc — снять выбор · Ctrl+Z / Ctrl+Y — отмена и возврат · Ctrl+S — сохранить проект · файлы можно перетащить в окно"); }
+  if(e.key==="Escape"){ if(S.palOpen){ S.palOpen=false; render(); return; } if(S.pop&&!S.selZone&&!S.selEl&&!S.snowPt){ S.pop=false; render(); return; } S.selZone=null; S.selEl=null; S.snowPt=null; document.querySelectorAll("details.menu[open]").forEach(d=>d.open=false); render(); }
+  if(e.key==="?"){ toast("1–6 — виды · Alt+1…7 — разделы · Ctrl+K — поиск команды · ← → — направления ветра · Esc — снять выбор · Ctrl+Z / Ctrl+Y — отмена и возврат · Ctrl+S — сохранить проект · файлы можно перетащить в окно"); }
 });
 // ================= ТЕПЛОВАЯ КАРТА, «ЧТО ИЗМЕНИЛОСЬ», НЕДАВНИЕ ПРОЕКТЫ, АНИМАЦИЯ ВЕТРА =================
 // огибающая: max |q| элемента по всем комбинациям
@@ -3314,8 +3432,10 @@ const steps=a=>`<div class="hsteps">${a.map(([ic,t,d],i)=>`<div class="hstep"><s
 const zc=l=>zoneColor(l);
 const SVGT=(x,y,t,o="")=>`<text x="${x}" y="${y}" ${/font-size=/.test(o)?"":'font-size="12"'} ${/text-anchor=/.test(o)?"":'text-anchor="middle"'} dominant-baseline="central" ${/fill=/.test(o)?"":'fill="var(--ink)"'} ${o}>${t}</text>`;
 const arrowW=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-width="2.5"/><path d="M${x2} ${y2} l${x2===x1?-5:-8} ${x2===x1?8:-5} l${x2===x1?10:0} ${x2===x1?0:10}z" fill="var(--accent)"/>`;
-function dgLayout(){ const b=(x,y,w,h,f,t,sub)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${f}" stroke="var(--line-strong)"/>`+SVGT(x+w/2,y+h/2-(sub?8:0),t,'font-weight="600"')+(sub?SVGT(x+w/2,y+h/2+10,sub,'fill="var(--muted)" font-size="11"'):"");
-  return `<svg viewBox="0 0 420 230" class="dg">${b(0,0,420,26,"var(--panel)","Шапка: проект · Excel · ? · Скачать DXF")}${b(0,32,130,166,"var(--panel)","Исходные","3 вкладки")}${b(136,32,284,26,"var(--panel)","Виды · W1–W4 · режимы")}<rect x="136" y="62" width="284" height="136" rx="6" fill="var(--sunken)" stroke="var(--line-strong)"/>${SVGT(226,122,"Чертёж",'font-weight="600"')}${SVGT(226,140,"клик — зона, элемент",'fill="var(--muted)" font-size="11"')}<rect x="318" y="72" width="94" height="70" rx="6" fill="var(--panel)" stroke="var(--accent)"/>${SVGT(365,98,"Карточка",'font-weight="600"')}${SVGT(365,116,"w, q, cpe",'font-size="11" fill="var(--muted)"')}${b(0,204,420,26,"var(--panel)","Итог: комбинации · max q · сверка с Excel")}</svg>`; }
+function dgLayout(){ const b=(x,y,w,h,f,t,sub,st)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${f}" stroke="${st||"var(--line-strong)"}"/>`+SVGT(x+w/2,y+h/2-(sub?8:0),t,'font-weight="600" font-size="11"')+(sub?SVGT(x+w/2,y+h/2+9,sub,'fill="var(--muted)" font-size="10"'):"");
+  return `<svg viewBox="0 0 420 240" class="dg"><rect x="0" y="0" width="420" height="240" rx="10" fill="var(--sunken)" stroke="var(--line-strong)"/>${SVGT(70,16,"Название проекта",'font-size="10" fill="var(--muted)"')}${b(300,6,112,20,"var(--panel)","Проект · Excel · DXF")}
+   ${b(10,50,44,130,"var(--panel)","Виды","W1–W4")}${b(64,44,118,150,"var(--panel)","Панель","по клику","var(--accent)")}${SVGT(250,110,"Модель",'font-weight="600"')}${SVGT(250,126,"клик — зона, элемент",'font-size="10" fill="var(--muted)"')}
+   ${b(330,70,82,80,"var(--panel)","Итоги","w, q")}${b(70,206,280,26,"var(--panel)","Ctrl K · Здание · Район · Ветер · cpi · Снег · ?")}</svg>`; }
 function dgSteps(){ let s=`<svg viewBox="0 0 420 70" class="dg">`; const x0=20,w=380/9; for(let i=0;i<=9;i++){ const x=x0+i*w; s+=`<line x1="${x}" y1="18" x2="${x}" y2="44" stroke="var(--grid)" stroke-dasharray="4 3"/><circle cx="${x}" cy="12" r="9" fill="var(--panel)" stroke="var(--ink)"/>${SVGT(x,12,i+1,'font-size="10"')}`; if(i<9) s+=SVGT(x+w/2,34,"6",'fill="var(--accent)" font-size="11"'); }
   return s+`<line x1="${x0}" y1="56" x2="${x0+380}" y2="56" stroke="var(--ink)"/>${SVGT(210,64,"6*9 = 9 шагов по 6 м = 54 м",'font-size="11" font-weight="600"')}</svg>`; }
 function dgWalls(){ const X=120,Y=40,W=180,H=130, eA=26, eB=78;
@@ -3343,7 +3463,7 @@ const keys=()=>`<div class="hkeys">${[[["1","2","3","4","5","6"],"виды: Пл
 const HELP=[
  ["start","rocket_launch","С чего начать",()=>`<p class="lead">Программа строит зоны ветрового давления, считает давление w и нагрузки q на колонны и прогоны, собирает комбинации для ЛИРА-САПР и выгружает DXF и Excel. Расчёт — по СП РК EN 1991-1-4 с НП РК.</p>
    <div class="hcards"><button data-act="dxfIn">${IC("upload_file")}<b>Свой план DXF</b><span>оси, корпуса и прогоны найдутся сами</span></button><button data-act="view" data-v="tpl">${IC("domain")}<b>Шаблон</b><span>типовое здание за 1 клик</span></button><button data-act="view" data-v="plan">${IC("draw")}<b>Пример</b><span>«Корпус нейтрализации» уже открыт</span></button></div>
-   ${fig(dgLayout(),"Окно: слева данные, справа чертёж, внизу итог")}
+   ${fig(dgLayout(),"Окно: в центре модель, слева виды, справа итоги, внизу командная строка — по клику на кнопку открывается её панель; Ctrl+K — поиск любой настройки")}
    ${steps([["domain","Здание","оси, высоты, прогоны"],["air","Площадка и ветер","район, местность, направления"],["fact_check","Проверка","зоны, нагрузки, Excel"],["download","Выгрузка","DXF для ЛИРА"]])}
    ${tip("Кнопки «Рассчитать» нет: любой ввод пересчитывается через полсекунды, а Ctrl+Z отменяет любую правку.")}`],
  ["building","domain","Здание",()=>`<p>Здание — один или несколько прямоугольных корпусов. Выберите корпус в списке, параметры — на четырёх вкладках.</p>
