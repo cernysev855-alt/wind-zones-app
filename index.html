@@ -1411,6 +1411,7 @@ function buildBook(){
     ["cpi_p","cpi — внутреннее давление (избыточное)",cpiCalc().P,"—","п. 7.2.9: "+cpiCalc().txt],["cpi_n","cpi — внутреннее давление (разрежение)",cpiCalc().N,"—","п. 7.2.9(6)"],
     ["corr_flag","Учитывать отсутствие корреляции (п. 7.2.2(3))",S.kCorr==="no"?"Нет":"Да","—","Да / Нет"],["cscd","Конструкционный коэффициент cs·cd",st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err?{f:"MAX('cs_cd'!$B$"+CSCD_ROW+",'cs_cd'!$C$"+CSCD_ROW+")"}:+(st.cscdV??1),"—",st.cscd==="calc"?"прил. В — лист «cs_cd»; ":"раздел 6"],
     ["sym_flag","Симметричное здание (ветер на "+symPairs().map(p=>p[1]).join(" и ")+" — зеркально "+symPairs().map(p=>p[0]).join(" и ")+")",symInfo().on?"Да":"Нет","—",symInfo().ok?"Да / Нет. «Да» — загружения только для осей "+symPairs().map(p=>p[0]).join(" и ")+"; оси "+symPairs().map(p=>p[1]).join(" и ")+" по зеркалу":"Нет: "+symInfo().why]];
+  inp.push(["T_ret","Период повторяемости ветра T",+(st.period||50),"лет","п. 4.2, прим. 4: 50 лет — базовые значения (p = 0,02)"]);
   { const O=siteBase().oro; if(O&&O.on) inp.push(["oro_H","Орография: H — перепад высот",O.H,"м","прил. А.3, рис. "+(O.type==="hill"?"А.3 (холм, хребет)":"А.2 (скала, крутой склон)")],["oro_Lu","Орография: Lu — наветренный склон в плане",O.Lu,"м",""],["oro_Ld","Орография: Ld — подветренный склон в плане",O.Ld,"м",""],
       ["oro_x","Орография: x — от вершины (− наветренная сторона)",O.x,"м","ветвь формулы выбрана по знаку x и типу рельефа при выгрузке"],["oro_Phi","Орография: Φ = H/Lu",{f:"oro_H/oro_Lu"},"—",""],["oro_Le","Орография: Le (табл. А.2)",{f:`IF(oro_Phi<${NORMS.val("w.A.3").steep},oro_Lu,oro_H/${NORMS.val("w.A.3").steep})`},"м",""]); }
   inp.forEach(([n,lab,v,u,note],i)=>{ const r=i+3; I[r-1]=[cT(lab),typeof v==="number"?cN(v,XS.inp):v&&v.f?cF(v.f,XS.num3):cT(v,XS.inp),cT(u),cT(note)]; names[n]=Q("Исходные","$B$"+r); });
@@ -1424,7 +1425,7 @@ function buildBook(){
   names.tblCat=Q("Исходные",`$A$${t0}:$A$${t0+4}`); names.tblZ0=Q("Исходные",`$B$${t0}:$B$${t0+4}`); names.tblZmin=Q("Исходные",`$C$${t0}:$C$${t0+4}`);
   r++;
   [["z_0","z0 для выбранной категории","INDEX(tblZ0,MATCH(terrain&\"\",tblCat,0))","м","табл. 4.1"],["zmin","zmin для выбранной категории","INDEX(tblZmin,MATCH(terrain&\"\",tblCat,0))","м","табл. 4.1"],["z0_II","z0,II",null,"м","п. 4.3.2"],
-   ["v_b","Базовая скорость vb = cdir·cseason·vb,0","cdir*cseason*v_b0","м/с","ф. 4.1"],["k_r","Коэффициент местности kr",`${NORMS.val("w.4.const").krK}*(z_0/z0_II)^${NORMS.val("w.4.const").krExp}`,"—","ф. 4.5"],["q_b","Базовое скоростное давление qb","0.5*rho_air*v_b^2/1000","кПа","ф. 4.10"]].forEach(([n,lab,f,u,note])=>{
+   ["c_prob","Вероятностный коэффициент cprob",`IF(T_ret=50,1,((1-${NORMS.val("w.4.2.prob").K}*LN(-LN(1-1/MAX(${NORMS.val("w.4.2.prob").Tmin},T_ret))))/(1-${NORMS.val("w.4.2.prob").K}*LN(-LN(1-${NORMS.val("w.4.2.prob").p0}))))^${NORMS.val("w.4.2.prob").n})`,"—","ф. (4.2), K = 0,2, n = 0,5 (НП.2.2.2.5)"],["v_b","Базовая скорость vb = cdir·cseason·cprob·vb,0","cdir*cseason*c_prob*v_b0","м/с","ф. 4.1, 4.2"],["k_r","Коэффициент местности kr",`${NORMS.val("w.4.const").krK}*(z_0/z0_II)^${NORMS.val("w.4.const").krExp}`,"—","ф. 4.5"],["q_b","Базовое скоростное давление qb","0.5*rho_air*v_b^2/1000","кПа","ф. 4.10"]].forEach(([n,lab,f,u,note])=>{
     I[r-1]=[cT(lab),f?cF(f,XS.num3):cN(0.05,XS.num3),cT(u),cT(note)]; names[n]=Q("Исходные","$B$"+r); r++; });
   // ---- qp по опорным высотам
   const qpRows=new Map(); const QP=[[cT("Пиковое скоростное давление qp(z), п. 4.5",XS.title)],[cT("Опорная высота",XS.head),cT("z, м",XS.head),cT("cr(z)",XS.head),cT("vm, м/с",XS.head),cT("Iv(z)",XS.head),cT("ce(z)",XS.head),cT("qp, кПа",XS.head),cT("Применение",XS.head)]];
@@ -1581,7 +1582,7 @@ function buildBook(){
   for(let i=0;i<models.length*8;i++) OP.push([null,cF(`IF('Комбинации'!$F$${i+2}="","",'Комбинации'!$F$${i+2}&" — "&'Комбинации'!$B$${i+2}&"; "&'Комбинации'!$D$${i+2}&"; кровля "&'Комбинации'!$C$${i+2})`,XS.def)]);
   const sheets=[{name:"Описание",rows:OP,widths:[3,120]},{name:"Исходные",rows:I,widths:[46,14,10,44],freeze:2,dv:[["B6","0,I,II,III,IV"],["B12","Да,Нет"],["B14","Да,Нет"]]},{name:"qp",rows:QP,widths:[34,9,9,9,9,9,10,34],freeze:2},
     {name:"cpe",rows:CP,widths:[40,9,10,9,10,9,10,30]},{name:"Зоны",rows:ZN,widths:[18,30,7,8,9,8,7,7,9,12,10,46,8]},
-    ...(S.posts&&S.posts.length?[postsSheet(qpRow),canSheet(qpRow),objSheet(qpRow)].filter(Boolean):[]),...[snowSheet(names,Q),cscdSheet()].filter(Boolean),{name:"Прогоны",rows:PR,widths:[16,10,10,10,8,10,...Array(40).fill(9)]},{name:"Колонны",rows:CL,widths:[30,10,8,8,8,22,11,16,12,10,8,12]},{name:"Комбинации",rows:CB,widths:[10,40,12,8,10,12,60,70,14],freeze:1},{name:"Симметрия",rows:SY,widths:[60,22,8,30,90]}];
+    ...(S.posts&&S.posts.length?[postsSheet(qpRow),canSheet(qpRow),objSheet(qpRow)].filter(Boolean):[]),...[snowSheet(names,Q),cscdSheet(),layerSheet()].filter(Boolean),{name:"Прогоны",rows:PR,widths:[16,10,10,10,8,10,...Array(40).fill(9)]},{name:"Колонны",rows:CL,widths:[30,10,8,8,8,22,11,16,12,10,8,12]},{name:"Комбинации",rows:CB,widths:[10,40,12,8,10,12,60,70,14],freeze:1},{name:"Симметрия",rows:SY,widths:[60,22,8,30,90]}];
   return {bytes:xBook(sheets,names),nZones:models.reduce((a,M)=>a+M.zrows.length,0),nElems:models.reduce((a,M)=>a+M.elems.length,0)};
 }
 async function readBook(u8){
@@ -1621,7 +1622,10 @@ function siteBase(){
   const st=S.site||{}; const zr=ZONES_RK.find(z=>z[0]===st.zone)||ZONES_RK[2]; const vb0=zr[1]===0?+st.vb0man:zr[1];
   const t=TERR[+(st.terr??2)]||TERR[2];
   const W4=NORMS.val("w.4.const"), NP=NORMS.val("w.NP.const");
-  return {vb:vb0, z0:t[1], zmin:t[2], kr:W4.krK*Math.pow(t[1]/W4.z0II,W4.krExp), rho:NP.rho, kI:NP.kI, peak:W4.peak, oro:oroOf(st)}; }
+  const cp=cprobOf(st.period);
+  return {vb:vb0*cp, vb0, cprob:cp, z0:t[1], zmin:t[2], kr:W4.krK*Math.pow(t[1]/W4.z0II,W4.krExp), rho:NP.rho, kI:NP.kI, peak:W4.peak, oro:oroOf(st)}; }
+// п. 4.2, прим. 4: cprob для периода повторяемости T лет (p = 1/T); 50 лет — 1
+function cprobOf(T){ const P=NORMS.val("w.4.2.prob"); T=+T||50; if(T===50) return 1; T=Math.max(P.Tmin,T); const p=1/T, f=x=>1-P.K*Math.log(-Math.log(1-x)); return Math.pow(f(p)/f(P.p0),P.n); }
 // орография: параметры площадки → c0(z) по ф. (А.1)–(А.13)
 function oroOf(st){ if(st.oro!=="hill"&&st.oro!=="cliff") return null; const H=nv(st.oroH), Lu=nv(st.oroLu), Ld=nv(st.oroLd), x=nv(st.oroX);
   if(!(H>0&&Lu>0)||!isFinite(x)) return null; const P=NORMS.val("w.A.3"), Phi=H/Lu;
@@ -2667,6 +2671,7 @@ function sideSite(){
     ${sel("Ветровой район (НП РК)","site.zone",st.zone,ZONES_RK.map(([n,v])=>[n,n+(v?" — "+v+" м/с":"")]),{full:true})}
     ${zr[1]===0?inp("vb,0 по Казгидромету, м/с","site.vb0man",st.vb0man,{num:true,full:true,err:siteIssues().length?"Укажите vb,0 > 0 — без неё нагрузки нулевые, выгрузка заблокирована":""}):""}
     ${sel("Тип местности (табл. 4.1)","site.terr",st.terr,TERR.map((t,i)=>[i,t[0]]),{full:true})}
+    ${sel("Период повторяемости ветра (п. 4.2, прим. 4)","site.period",String(st.period||50),NORMS.val("w.4.2.prob").periods.map(T=>[String(T),T===50?"50 лет — по нормам (p = 0,02)":T+(T<5?" года":" лет")+" — cprob = "+fmt(cprobOf(T),3)]),{full:true,hint:"Меньше 50 лет — только для временных и строящихся сооружений (EN 1991-1-6)"})}
     ${sel("Рельеф — орография (прил. А.3, НП.2.2.3.5)","site.oro",st.oro||"no",[["no","ровная местность, c0 = 1"],["hill","холм или хребет (рис. А.3)"],["cliff","скала или крутой склон (рис. А.2)"]],{full:true})}
     ${st.oro==="hill"||st.oro==="cliff"?inp("H — перепад высот, м","site.oroH",st.oroH??20,{num:true})+inp("Lu — наветренный склон в плане, м","site.oroLu",st.oroLu??200,{num:true})+(st.oro==="hill"?inp("Ld — подветренный склон, м","site.oroLd",st.oroLd??200,{num:true}):"")+inp("x от вершины, м (− наветр.)","site.oroX",st.oroX??0,{num:true})+oroHint():""}</div>
     <div class="fhint">qp на верху здания: <b class="mono">${fmt(qpScreen(hTop),3)} кПа</b></div></div>
@@ -2675,6 +2680,8 @@ function sideSite(){
     ${snowSt().region==="Ручной ввод"?inp("sk по карте НП / Казгидромету, кПа","snow.skMan",snowSt().skMan,{num:true,full:true}):""}
     ${sel("Ce — местность (табл. 5.1)","snow.Ce",snowSt().Ce,SNOW_CE.map(([v,t])=>[v,t]),{full:true})}
     ${inp("Ct — тепловой (п. 5.2(8))","snow.Ct",snowSt().Ct,{num:true})}
+    ${sel("Период повторяемости снега (прил. D)","snow.period",String(snowSt().period||50),NORMS.val("s.D").periods.map(n=>[String(n),n===50?"50 лет — по нормам":n+" лет"]),{})}
+    ${(+snowSt().period||50)!==50?inp("V — коэфф. вариации (Казгидромет)","snow.V",snowSt().V??NORMS.val("s.D").Vdef,{num:true})+`<div class="fhint full">sn = ${fmt(snowSk(),3)} кПа (ф. D.1) вместо sk = ${fmt(snowSk50(),3)} кПа; особые схемы — по sk.</div>`:""}
 </div>
     <div class="fhint">VI–VIII — горные районы: значения уточняются в Казгидромете. IX (более 5,6 кПа) — «Ручной ввод».</div></div>
 `; }
@@ -3530,7 +3537,7 @@ const HELP=[
  ["limits","block","Ограничения",()=>`${warn("Закрытые здания из прямоугольных корпусов (п. 7.2): стены — табл. 7.1, кровли — табл. 7.2–7.4, многопролётные — рис. 7.10 (п. 7.2.7), сводчатые — рис. 7.11 (п. 7.2.8), вальмовые — рис. 7.9, табл. 7.5 (п. 7.2.6).")}
    <ul><li>Купол (рис. 7.12) — только расчёт cpe на шаге «Ветер»: круглых планов в модели нет. Стойки, навесы, отдельно стоящие стены и парапеты, щиты, сферы, флаги — шаг «Сооружения».</li>
    <li>Площадка: cpi — по μ (рис. 7.13), по доминирующей стороне (п. 7.2.9(5)) или вручную; рельеф — c0(z) по прил. А.3; cs·cd — вручную или по прил. В; трение (п. 7.5) — справочно на шаге «Ветер», в схемы зон не входит.</li>
-   <li>Снег: своды — п. 5.3.5 (две схемы с наносом); особые схемы — чрезвычайные наносы (прил. В) и чрезвычайный снегопад sAd (карта 5 НП); снегозадержатели — μ1 ≥ 0,8 и сила Fs (п. 6.4).</li><li>Ошибка ввода в корпусах не портит расчёт: держится последний верный вариант, выгрузка блокируется до исправления.</li><li>h/d &gt; 5 — проверьте коэффициентами силы cf (п. 7.6–7.8), программа предупредит.</li><li>Многослойные стены и кровли (п. 7.2.10, НП.2.6.5.2) — таблица нагрузок на слои на шаге «Ветер»; элементы и выгрузка считаются на cpe − cpi.</li><li>Выступы на кровле (снег, п. 6.2) — поле «Выступы» корпуса: x1 x2 y1 y2 h; схема наноса у выступа и особая схема прил. В.4(2).</li><li>Стойки: вихревое возбуждение и галопирование (прил. Е, метод Е.1.5.2) — при заданных n1, m и δs; стойка — консоль, форма (z/h)².</li><li>Уклон — до 75°. Высоты в DXF не входят.</li></ul>`],
+   <li>Снег: своды — п. 5.3.5 (две схемы с наносом); особые схемы — чрезвычайные наносы (прил. В) и чрезвычайный снегопад sAd (карта 5 НП); снегозадержатели — μ1 ≥ 0,8 и сила Fs (п. 6.4).</li><li>Ошибка ввода в корпусах не портит расчёт: держится последний верный вариант, выгрузка блокируется до исправления.</li><li>h/d &gt; 5 — проверьте коэффициентами силы cf (п. 7.6–7.8), программа предупредит.</li><li>Многослойные стены и кровли (п. 7.2.10, НП.2.6.5.2) — таблица нагрузок на слои на шаге «Ветер» и лист «Слои» в Excel; элементы и DXF для ЛИРА считаются на cpe − cpi.</li><li>Выступы на кровле (снег, п. 6.2) — поле «Выступы» корпуса: x1 x2 y1 y2 h; схема наноса у выступа и особая схема прил. В.4(2).</li><li>Стойки: вихревое возбуждение и галопирование (прил. Е, метод Е.1.5.2) — при заданных n1, m и δs; стойка — консоль, форма (z/h)²; в Excel — блок на листе «Стойки».</li><li>Период повторяемости: ветер — cprob (п. 4.2, прим. 4; K = 0,2, n = 0,5 по НП), снег — прил. D (V — от Казгидромета); особые схемы снега — по sk.</li><li>Уклон — до 75°. Высоты в DXF не входят.</li></ul>`],
  ["norms","verified","База норм",()=>normsHTML()]
 ];
 // раздел «База норм»: всё, чем пользуется программа, — из папки norms/ (таблицы, графики, константы и картинки из PDF норм)
@@ -3626,7 +3633,10 @@ const GAMMA_SNOW=NORMS.val("s.5.3.6").gamma; // кН/м³, п. 5.3.6(1)
 function snowSt(){ if(!S.snow) S.snow={region:"III",skMan:1.5,Ce:1,Ct:1}; const s=S.snow; if(s.adReg==null) s.adReg=(SNOW_AD.find(r=>r[0]===s.region)||["Ручной ввод"])[0]; if(typeof s.adMan!=="number") s.adMan=nv(s.adMan)||0; return s; }
 // чрезвычайная снеговая нагрузка на грунт sAd (НП.2.6.1, карта 5); 0 — не задана
 function snowSAd(){ const s=snowSt(), r=SNOW_AD.find(x=>x[0]===s.adReg); return r&&r[1]?r[1]:(+s.adMan||0); }
-function snowSk(){ const s=snowSt(), r=SNOW_RK.find(x=>x[0]===s.region); return r&&r[1]?r[1]:(+s.skMan||0); }
+function snowSk50(){ const s=snowSt(), r=SNOW_RK.find(x=>x[0]===s.region); return r&&r[1]?r[1]:(+s.skMan||0); }
+// прил. D: sn для периода повторяемости n лет (Pn = 1/n); 50 лет — sk
+function snowDk(n,V){ const P=NORMS.val("s.D"); n=+n||50; if(n===50) return 1; n=Math.max(P.Tmin,n); V=+V>0?+V:P.Vdef; const k=Math.sqrt(6)/Math.PI; return (1-V*k*(Math.log(-Math.log(1-1/n))+P.gumbel))/(1+P.k*V); }
+function snowSk(){ const s=snowSt(); return snowSk50()*snowDk(s.period,s.V); }
 const MU1N=NORMS.cur("s.T5.2","mu1"), MU2N=NORMS.cur("s.T5.2","mu2");
 // табл. 5.2; при снегозадержателях / парапете у карниза скатной кровли μ1 ≥ 0,8 (пп. 5.3.2(2), 5.3.3(2))
 const mu1=a=>{ const m=NORMS.lin(MU1N,Math.abs(a)); return snowSt().guard==="yes"?Math.max(MU1N[0][1],m):m; };
@@ -3679,7 +3689,7 @@ function snowSchemes(){ const B=allBlocks(), steps=snowSteps(B), vals=snowValley
   if(snowSt().acc!=="no") snowAccSchemes(B,vals,steps,par).forEach(x=>sch.push(x));
   sch.forEach((x,i)=>x.tag="S"+(i+1)); return sch; }
 // Приложение В — чрезвычайные (особые) наносы, НП.2.2.2: аварийное воздействие; s = μ·sk (ф. 5.3, без Ce и Ct); рядом на кровле снега нет (В.1(2))
-function snowAccSchemes(B,vals,steps,par){ const sk=snowSk()||1, out=[];
+function snowAccSchemes(B,vals,steps,par){ const sk=snowSk50()||1, out=[];
   // В.2: разжелобки (ендовы): μ1 = min(2h/sk; 2b3/(ls1+ls2); 5), ls1 = b1, ls2 = b2; b3 — три ската (пролёт × 1,5, В.2(3)); h — высота конька над разжелобком (в запас — больший из двух)
   vals.forEach((v,i)=>{ const hP=v.lP*Math.tan(v.aP*Math.PI/180), hQ=v.lQ*Math.tan(v.aQ*Math.PI/180), h=Math.max(hP,hQ), b3=NORMS.val("s.B").b3k*(v.lP+v.lQ), ls=v.lP+v.lQ;
     const PB=NORMS.val("s.B"), mu=Math.min(2*h/sk,2*b3/ls,PB.valleyMax); out.push({id:"BV"+i,kind:"bv",acc:true,v,h,b3,mu,name:`Особая: нанос в разжелобке ${v.P.name} / ${v.Q.name} (Прил. В, рис. В.1)`,short:`особ. разжелобок ${v.P.name}/${v.Q.name}`}); });
@@ -3723,9 +3733,9 @@ function snowMu(sc,b,x,y){ if(sc.acc) return snowMuAcc(sc,b,x,y);
   if(sc.kind==="d") for(const st of sc.steps){ if(st.L.id!==b.id) continue; const along=(st.sd==="N"||st.sd==="S")?x:y; if(along<st.ov[0]-1e-6||along>st.ov[1]+1e-6) continue;
     const d=st.sd==="N"?y-st.edge:st.sd==="S"?st.edge-y:st.sd==="W"?x-st.edge:st.edge-x; if(d>=-1e-6&&d<st.ls){ m=Math.max(m,st.mu2-(st.mu2-mu1(roofA(b)))*d/st.ls); } }
   return m; }
-const snowS=(sc,b,x,y)=>snowMu(sc,b,x,y)*(sc.acc?1:(+snowSt().Ce||1)*(+snowSt().Ct||1))*(sc.ad?snowSAd():snowSk());
+const snowS=(sc,b,x,y)=>snowMu(sc,b,x,y)*(sc.acc?1:(+snowSt().Ce||1)*(+snowSt().Ct||1))*(sc.ad?snowSAd():sc.acc?snowSk50():snowSk());
 // особые наносы: треугольник от μ у разжелобка / стены / парапета до 0 на длине ls; вне наноса снега нет
-function snowAccLabels(sc){ const sk=snowSk(), out=[];
+function snowAccLabels(sc){ const sk=snowSk50(), out=[];
   if(sc.kind==="bo") sc.bo.forEach(q=>out.push([(q.o.x0+q.o.x1)/2,q.o.y1+Math.min(q.ls,3)*0.5,`особый нанос у надстройки: μ = ${fmt(q.mu)}, s = ${fmt(q.mu*sk)} кПа`,`h = ${fmt(q.hh)} м, ls = ${fmt(q.ls)} м`,[q.o.x0-q.ls,q.o.y0-q.ls,q.o.x1+q.ls,q.o.y1+q.ls]]));
   if(sc.kind==="bv"){ const v=sc.v, m=(v.ov[0]+v.ov[1])/2; out.push([...(v.ns?[m,v.edge]:[v.edge,m]),`особый нанос: μ = ${fmt(sc.mu)}, s = ${fmt(sc.mu*sk)} кПа`,`h = ${fmt(sc.h)} м, b3 = ${fmt(sc.b3)} м · вне наноса снега нет`,v.ns?[v.ov[0],v.edge-v.lP,v.ov[1],v.edge+v.lQ]:[v.edge-v.lP,v.ov[0],v.edge+v.lQ,v.ov[1]]]); }
   if(sc.kind==="bd") sc.st2.forEach(({st,ls,mu})=>{ const m=(st.ov[0]+st.ov[1])/2, inw=st.sd==="N"||st.sd==="W"?1:-1, d=ls*0.3, ns=st.sd==="N"||st.sd==="S"; out.push([...(ns?[m,st.edge+inw*d]:[st.edge+inw*d,m]),`особый нанос: μ = ${fmt(mu)}, s = ${fmt(mu*sk)} кПа`,`h = ${fmt(st.h)} м, ls = ${fmt(ls)} м · вне наноса снега нет`,ns?[st.ov[0],Math.min(st.edge,st.edge+inw*ls),st.ov[1],Math.max(st.edge,st.edge+inw*ls)]:[Math.min(st.edge,st.edge+inw*ls),st.ov[0],Math.max(st.edge,st.edge+inw*ls),st.ov[1]]]); });
@@ -3754,7 +3764,7 @@ function snowAll(){ const key=stateKey()+JSON.stringify(S.snow||null); if(SNOWC.
     allBlocks().forEach(b=>{ for(let i=0;i<=20;i++) for(let j=0;j<=20;j++) { const v=snowS(sc,b,b.x+b.Lx*i/20,b.y+b.Ly*j/20); smax=Math.max(smax,v); smin=Math.min(smin,v); } });
     return {...sc,q,smax,smin,qmax:Math.max(0,...q.map(x=>x.q))}; });
   const smaxAll=Math.max(1e-6,...res.map(r=>r.smax)); let sminAll=Infinity; res.forEach(sc=>allBlocks().forEach(b=>{ for(let i=0;i<=10;i++) for(let j=0;j<=10;j++) sminAll=Math.min(sminAll,snowS(sc,b,b.x+b.Lx*i/10,b.y+b.Ly*j/10)); }));
-  SNOWC={key,val:{sk:snowSk(),sAd:snowSAd(),Ce:+snowSt().Ce||1,Ct:+snowSt().Ct||1,schemes:res,smaxAll,sminAll,els}}; return SNOWC.val; }
+  SNOWC={key,val:{sk:snowSk(),sk50:snowSk50(),sAd:snowSAd(),Ce:+snowSt().Ce||1,Ct:+snowSt().Ct||1,schemes:res,smaxAll,sminAll,els}}; return SNOWC.val; }
 function curSnow(){ const A=snowAll(); if(!A.schemes[S.snowSc|0]) S.snowSc=0; return A.schemes[S.snowSc|0]; }
 function snowColor(s){ const sc=SNOWC.val&&(SNOWC.val.schemes[S.snowSc|0]||SNOWC.val.schemes[0]), lo=sc?sc.smin:0, hi=sc?sc.smax:1, t=hi-lo<0.005?0.45:Math.max(0,Math.min(1,(s-lo)/(hi-lo))); return `hsl(${205-25*t} ${55+30*t}% ${93-45*t}%)`; }
 // ---- план: заливка кровли по s (полосы с одинаковым значением объединяются), прогоны, подписи
@@ -4038,7 +4048,10 @@ function snowSheet(names,Q){ const A=snowAll(); if(!A.schemes.length) return nul
   row([cT("Жёлтые ячейки — исходные; μ, s, q — формулы. Особые схемы (Прил. В) — аварийное воздействие: s = μ·sk (ф. 5.3).",XS.wrap)]);
   row([cT("Параметр",XS.head),cT("Значение",XS.head),cT("Ед.",XS.head),cT("Источник",XS.head)]);
   const inr=(key,label,val,u,src)=>{ const r=row([cT(label),cN(val,XS.inp),cT(u),cT(src)]); names[key]=Q(sh,ref("B",r)); return r; };
-  inr("snow_sk","sk — снеговая нагрузка на грунт",A.sk,"кПа","район "+sn.region+", карта 4 НП");
+  inr("snow_sk0","sk — снеговая нагрузка на грунт (50 лет)",A.sk50,"кПа","район "+sn.region+", карта 4 НП");
+  inr("snow_n","n — период повторяемости",+(sn.period||50),"лет","прил. D; 50 — по нормам");
+  inr("snow_V","V — коэффициент вариации годовых максимумов",+(sn.V||NORMS.val("s.D").Vdef),"—","прил. D, прим. 2 (Казгидромет)");
+  { const r=row([cT("sn — нагрузка на грунт для n лет (особые схемы — sk)"),cF(`IF(snow_n=50,snow_sk0,snow_sk0*(1-snow_V*SQRT(6)/PI()*(LN(-LN(1-1/MAX(${NORMS.val("s.D").Tmin},snow_n)))+${NORMS.val("s.D").gumbel}))/(1+${NORMS.val("s.D").k}*snow_V))`,XS.num3),cT("кПа"),cT("ф. (D.1)")]); names.snow_sk=Q(sh,ref("B",r)); }
   inr("snow_Ce","Ce — коэффициент местности",+sn.Ce||1,"—","табл. 5.1");
   inr("snow_Ct","Ct — тепловой коэффициент",+sn.Ct||1,"—","НП.2.7.5: 1,0");
   inr("snow_g","γ — объёмный вес снега для наносов",GAMMA_SNOW,"кН/м³","п. 5.3.6, 6.2");
@@ -4063,8 +4076,8 @@ function snowSheet(names,Q){ const A=snowAll(); if(!A.schemes.length) return nul
     Pp.par.forEach(pp=>{ const r=R.length+1; row([cT(pp.b.name),cN(pp.h),cF(`MIN(${NORMS.val("s.6.2").mu2[1]},MAX(${NORMS.val("s.6.2").mu2[0]},snow_g*B${r}/snow_sk))`,XS.num3),cF(`MIN(${NORMS.val("s.6.2").ls[1]},MAX(${NORMS.val("s.6.2").ls[0]},${NORMS.val("s.6.2").lsK}*B${r}))`,XS.num3)]); }); }
   row([]); row([cT("Нагрузки на прогоны / ригели",XS.head)]);
   row([cT("Схема",XS.head),cT("Элемент",XS.head),cT("Кровля",XS.head),cT("Пролёт",XS.head),cT("b в плане, м",XS.head),cT("μ (среднее по полосе)",XS.head),cT("s, кПа",XS.head),cT("q, кН/м",XS.head)]);
-  A.schemes.forEach(sc=>{ const k=sc.acc?1:(+sn.Ce||1)*(+sn.Ct||1), base=sc.ad?A.sAd:A.sk; sc.q.forEach(({o,s})=>{ const r=R.length+1;
-    row([cT(sc.tag+" "+sc.short),cT(o.e.el),cT(String(o.e.surf).replace("Кровля: ","")),cT(o.e.span||""),cN(o.Bp,XS.num3),cN(s/(k*base),XS.num3),cF(sc.acc?`F${r}*snow_sk`:`F${r}*snow_Ce*snow_Ct*${sc.ad?"snow_sAd":"snow_sk"}`,XS.num3),cF(`G${r}*E${r}`,XS.num3)]); }); });
+  A.schemes.forEach(sc=>{ const k=sc.acc?1:(+sn.Ce||1)*(+sn.Ct||1), base=sc.ad?A.sAd:sc.acc?A.sk50:A.sk; sc.q.forEach(({o,s})=>{ const r=R.length+1;
+    row([cT(sc.tag+" "+sc.short),cT(o.e.el),cT(String(o.e.surf).replace("Кровля: ","")),cT(o.e.span||""),cN(o.Bp,XS.num3),cN(s/(k*base),XS.num3),cF(sc.acc?`F${r}*snow_sk0`:`F${r}*snow_Ce*snow_Ct*${sc.ad?"snow_sAd":"snow_sk"}`,XS.num3),cF(`G${r}*E${r}`,XS.num3)]); }); });
   if(sn.over==="yes"){ row([]); row([cT("Свес снега (п. 6.3, ф. 6.4), γ = "+NORMS.val("s.6.3").gamma+" кН/м³",XS.head),cT("s, кПа",XS.head),cT("d = s/γ, м",XS.head),cT("k = min(3/d; dγ)",XS.head),cT("se, кН/м",XS.head)]);
     snowOver().forEach(o=>{ if(!o.edges.length) return; const r=R.length+1; row([cT(o.b.name+": "+o.edges.join("; ")),cN(o.s,XS.num3),cF(`B${r}/${NORMS.val("s.6.3").gamma}`,XS.num3),cF(`MIN(${NORMS.val("s.6.3").k}/C${r},${NORMS.val("s.6.3").gamma}*C${r})`,XS.num3),cF(`D${r}*B${r}^2/${NORMS.val("s.6.3").gamma}`,XS.num3)]); }); }
   return {name:sh,rows:R,widths:[34,12,14,12,14,14,12,12,10,12],freeze:3}; }
@@ -4196,7 +4209,32 @@ function postsSheet(qpRow){ const P=(Array.isArray(S.posts)?S.posts:[]).filter(q
     [cT("Стойка",XS.head),cT("Сечение",XS.head),cT("Ветер",XS.head),cT("b, м (решётка: φ·d)",XS.head),cT("cf,0",XS.head),cT("ψr",XS.head),cT("λ",XS.head),cT("ψλ",XS.head),cT("cf",XS.head),cT("z низ, м",XS.head),cT("z верх, м",XS.head),cT("ze, м",XS.head),cT("qp, кПа",XS.head),cT("q, кН/м",XS.head)]];
   P.forEach(p=>{ const r=postCalc(p); if(r.err) return; r.dirs.forEach(d=>d.segs.forEach(g=>{ const rr=R.length+1, qr=qpRow(g.ze,"Стойка «"+p.name+"», ze = "+fmt(g.ze,2));
     R.push([cT(p.name),cT(postSecLabel(p)),cT(d.dn),cN(d.bq,XS.num3),cN(g.cf0,XS.num3),cN(d.psiR,XS.num3),cN(d.lam,XS.num),cN(d.psiL,XS.num3),cF(`E${rr}*F${rr}*H${rr}*${d.kap||1}`,XS.num3),cN(r.z0+g.a),cN(r.z0+g.e),cN(g.ze),cF(`qp!$G$${qr}`,XS.num3),cF(`cscd*I${rr}*M${rr}*D${rr}`,XS.num3)]); })); });
-  return {name:"Стойки",rows:R,widths:[18,22,7,8,8,7,7,7,8,9,9,8,9,10],freeze:3}; }
+  const VE=P.map(p=>({p,A:postVortex(p)})).filter(x=>x.A&&x.A.some(o=>o.St!=null));
+  if(VE.length){ const E=NORMS.val("w.E"), K=siteConsts();
+    R.push([]); R.push([cT("Вихревое возбуждение и галопирование — приложение Е (метод Е.1.5.2, НП.3.5.2.1); стойка — консоль, форма (z/h)²",XS.title)]);
+    R.push([cT("Жёлтые — исходные (n1, m, δs по табл. F.2; St — рис. Е.1/0,18; clat,0 — рис. Е.2 по Re или 1,1; Lj/b — итерация табл. Е.4, проверка — столбец X; z для vm,Lj — середина Lj у верха). Остальное — формулы.",XS.wrap)]);
+    R.push(["Стойка","Ветер","b, м","n1, Гц","m, кг/м","δs","St","H, м","z верх, м","c0(z)","vm верх, м/с","vcrit, м/с","Sc","Re","clat,0","Lj/b","z Lj, м","vm,Lj, м/с","clat","Kw","yF,max, мм","Fw верх, кН/м","M низ, кН·м","Lj/b по Е.4","aG","vCG, м/с","Вывод"].map(t=>cT(t,XS.head)));
+    VE.forEach(({p,A})=>{ const r0=postCalc(p), H=r0.H, zt=r0.z0+H; A.forEach(o=>{ if(o.St==null) return; const r=R.length+1, c0=oroC0(K.oro,Math.max(zt,K.zmin)), Ljb=o.Ljb??6, zL=Math.max(r0.z0,zt-Math.min(Ljb*o.b,H)/2), c0L=oroC0(K.oro,Math.max(zL,K.zmin));
+      const cl0=o.clat0??(p.sec==="pipe"?NORMS.lin(NORMS.get("w.E").curves.clat0_circle,Math.log10(Math.max(1,o.b*o.vcrit/E.nu))):E.clat.rect);
+      R.push([cT(p.name),cT("по "+o.dn),cN(o.b,XS.num3),cN(nv(p.n1),XS.inp),cN(nv(p.mE),XS.inp),cN(nv(p.dS??0.012),XS.inp),cN(o.St,XS.inp),cN(H),cN(zt),cN(c0,XS.num3),
+        cF(`k_r*LN(MAX(I${r},zmin)/z_0)*J${r}*v_b`,XS.num3),cF(`C${r}*D${r}/G${r}`,XS.num3),cF(`2*F${r}*E${r}/(rho_air*C${r}^2)`,XS.num3),cF(`C${r}*L${r}/${E.nu}`,XS.num),cN(cl0,XS.inp),cN(Ljb,XS.inp),cN(zL),
+        cF(`k_r*LN(MAX(Q${r},zmin)/z_0)*${c0L}*v_b`,XS.num3),cF(`IF(L${r}/R${r}<=${E.ratio[0]},O${r},IF(L${r}/R${r}>=${E.ratio[1]},0,(3-2.4*L${r}/R${r})*O${r}))`,XS.num3),
+        cF(`MIN(${E.KwMax},3*MIN(P${r},H${r}/C${r})/(H${r}/C${r})*(1-MIN(P${r},H${r}/C${r})/(H${r}/C${r})+(MIN(P${r},H${r}/C${r})/(H${r}/C${r}))^2/3))`,XS.num3),
+        cF(`IF(OR(H${r}/C${r}<=${E.slender},L${r}>${E.vk}*K${r}),0,1000*C${r}/G${r}^2/M${r}*${E.K}*T${r}*S${r})`,XS.num),cF(`E${r}*(2*PI()*D${r})^2*U${r}/1000/1000`,XS.num3),cF(`V${r}*H${r}^2/${E.zeta+2}`,XS.num3),
+        cF(`IF(U${r}/1000/C${r}<${E.lj[0][0]},${E.lj[0][1]},IF(U${r}/1000/C${r}>${E.lj[1][0]},${E.lj[1][1]},4.8+12*U${r}/1000/C${r}))`,XS.num3),
+        o.aG?cN(o.aG,XS.inp):cT("—"),o.aG?cF(`2*M${r}/Y${r}*D${r}*C${r}`,XS.num3):cT("—"),
+        cF(`IF(H${r}/C${r}<=${E.slender},"не исследуется: H/b ≤ 6",IF(L${r}>${E.vk}*K${r},"не исследуется: vcrit > 1,25·vm","вихревое: yF = "&FIXED(U${r},1)&" мм"))${o.aG?`&IF(Z${r}>${E.vk}*K${r},"; галопирования нет","; ГАЛОПИРОВАНИЕ — нужны меры")`:""}`)]); }); }); }
+  return {name:"Стойки",rows:R,widths:[18,22,7,8,8,7,7,7,8,9,9,8,9,10,8,7,8,9,8,8,9,9,9,9,7,9,40],freeze:3}; }
+// лист «Слои»: нагрузки на слои многослойных стен и кровель (п. 7.2.10, НП.2.6.5.2)
+function layerSheet(){ const kind=(S.site||{}).layer; if(!kind||kind==="one") return null; const Rz=calcAll(), K=Rz.K, V=NORMS.val("w.NP.7.2.10");
+  const lab=Object.fromEntries(LAYER_OPT);
+  const R=[[cT("Нагрузки на слои многослойного ограждения — п. 7.2.10 СП РК EN 1991-1-4, НП.2.6.5.2",XS.title)],[cT("Ограждение: "+lab[kind]+". Зазор между слоями < 100 мм. pe = cs·cd·qp(ze)·cpe·k, pi = qp(zi)·cpi (как на листе «Зоны»); w внеш. и w внутр. — формулы.",XS.wrap)],
+    ["Нагрузка","Зона","Комб.","cpi","cpe","k","qp(ze), кПа","qp(zi), кПа","cpi","pe, кПа","pi, кПа","w внешний, кПа","w внутренний, кПа"].map(t=>cT(t,XS.head))];
+  Rz.zones.forEach(z=>{ if(!z.cpe) return; for(let col=0;col<8;col++){ const r=R.length+1, cpi=col%2?"cpi_n":"cpi_p";
+    const outer={porous:`IF(E${r}>0,${V.porousOuterPos},${V.porousOuterNeg})*J${r}`,rigid:`J${r}-K${r}`,inperm:`J${r}-K${r}`,outimp:`J${r}`}[kind];
+    const inner={porous:`J${r}-K${r}`,rigid:null,inperm:`${V.permeableInner}*J${r}`,outimp:`J${r}-K${r}`}[kind];
+    R.push([cT(z.tag),cT(z.code||z.letter),cN(col+1),cT(col%2?"cpi−":"cpi+"),cN(z.cpe[col],XS.num3),cN(z.k||1,XS.num3),cN(z.qp,XS.num3),cN(z.qpzi,XS.num3),cF(cpi,XS.num3),cF(`cscd*G${r}*E${r}*F${r}`,XS.num3),cF(`H${r}*I${r}`,XS.num3),cF(outer,XS.num3),inner?cF(inner,XS.num3):cT("—")]); } });
+  return {name:"Слои",rows:R,widths:[12,16,6,6,8,6,9,9,7,9,9,11,11],freeze:3}; }
 
 // ================= СВЕРКА С ЛИРА-САПР (текстовый файл исходных данных .txt) =================
 // Документы: 0 — заголовок (единицы 33;, имена загружений 39;), 1 — элементы, 4 — координаты узлов, 6 — нагрузки, 7 — значения нагрузок.
