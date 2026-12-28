@@ -535,9 +535,28 @@ body.mn .pbox .fhint{padding:8px 16px 12px}
 body.mn.haspop .sarea:not(.full){padding-left:540px}
 @media (max-width:980px){ body.mn.haspop .sarea:not(.full){padding-left:8px} }
 @media (max-width:980px){ body.mn .sbar .menu .pop,body.mn .sbar .chips .menu .pop{left:auto;right:0;top:calc(100% + 6px);bottom:auto} body.mn .sbar .menu{position:relative} }
+/* методология */
+.meth{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;align-items:start;max-width:1280px}
+.mtoc{position:sticky;top:0;display:grid;gap:1px;max-height:calc(100vh - 140px);overflow:auto;padding-right:4px}
+.mtoc h5{margin:10px 10px 2px;font:600 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+.mtoc button{border:0;background:none;text-align:left;font:500 13px var(--f-body);color:var(--muted);padding:6px 10px;border-radius:var(--r-sm);cursor:pointer;display:flex;gap:6px;justify-content:space-between}
+.mtoc button:hover{background:var(--soft);color:var(--ink)} .mtoc button.on{background:var(--accent-soft);color:var(--accent)}
+.mtoc .mst{font:600 11px var(--f-mono,monospace);white-space:nowrap} .mok{color:var(--ok);font-weight:700} .mbad{color:var(--err);font-weight:700}
+.mbody{display:grid;gap:12px;font-size:14px;line-height:1.55;min-width:0}
+.mbody section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;scroll-margin-top:84px;min-width:0}
+body.mn .sarea.msarea{padding:80px 32px 110px 120px} .mtoc{top:0}
+.mbody h2{font-size:17px;margin:0 0 2px;font-weight:600} .mbody h4{font-size:14px;margin:14px 0 4px;font-weight:600} .mbody p{margin:6px 0}
+.mbody .mref{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.mtab{margin:8px 0;overflow-x:auto} .mtab table{width:100%} .mtab td{vertical-align:top} .mtab td.mf{font-family:var(--f-mono,monospace);font-size:12px;overflow-wrap:anywhere;min-width:200px} .mtab td.num{white-space:nowrap}
+.mnote{background:var(--soft);border-radius:var(--r-sm);padding:10px 12px;margin:10px 0;font-size:13.5px}
+.mfig{margin:6px 0} .mfig summary{cursor:pointer;color:var(--accent);font-size:13px} .mfig img{max-width:100%;background:#fff;border:1px solid var(--grid);margin-top:6px}
+.msvg{margin:8px 0;color:var(--ink)} .msvg svg{max-width:100%;height:auto}
+.msum{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+@media print{ body.mn .sarea.msarea{position:static!important;padding:0!important;overflow:visible!important} body.mn .stage{position:static!important} body.mn .top,body.mn nav.rail,body.mn .sbar,.mtoc,.zcard,.foot{display:none!important} .meth{display:block} .mbody section{break-inside:avoid-page;border:0;padding:8px 0} .sarea{overflow:visible!important;height:auto!important} body,html,.app,.stage{height:auto!important;overflow:visible!important} .mfig[open] img{max-width:70%} }
+@media (max-width:760px){ body.mn .sarea.msarea{padding:8px} .meth{grid-template-columns:1fr} .mtoc{position:static;max-height:none} }
 </style>
 <!-- база норм: все таблицы, коэффициенты и графики СП РК / НП — в папке norms/ (см. norms/README.md) -->
-<script src="norms/core.js"></script><script src="norms/wind.js"></script><script src="norms/snow.js"></script><script src="norms/sortament.js"></script><script src="norms/figs.js"></script>
+<script src="norms/core.js"></script><script src="norms/wind.js"></script><script src="norms/snow.js"></script><script src="norms/sortament.js"></script><script src="norms/figs.js"></script><script src="method.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -2535,13 +2554,13 @@ function viewTop(){
 // ================= ЛЕВАЯ ПАНЕЛЬ =================
 // разделы: лента шагов слева, у каждого — своя панель и свои виды чертежа
 const SECS=[["building","domain","Здание"],["site","place","Площадка"],["wind","air","Ветер"],["snow","ac_unit","Снег"],["posts","view_column","Сооружения"],["out","download","Выгрузка"]];
-function secOf(){ if(S.view==="help") return S.sec="help";
-  if(!S.sec||S.sec==="help") S.sec=S.mode==="posts"?"posts":S.side==="site"?"site":S.mode==="snow"?"snow":S.side==="wind"?"wind":"building";
+function secOf(){ if(S.view==="help"||S.view==="method") return S.sec=S.view;
+  if(!S.sec||S.sec==="help"||S.sec==="method") S.sec=S.mode==="posts"?"posts":S.side==="site"?"site":S.mode==="snow"?"snow":S.side==="wind"?"wind":"building";
   if(S.sec==="posts"&&S.mode!=="posts") S.sec="building"; if(S.mode==="posts"&&S.sec!=="posts"&&S.sec!=="site"&&S.sec!=="out") S.sec="posts";
   return S.sec; }
 function goSec(k){ S.sec=k; S.selZone=null; S.selEl=null; S.snowPt=null; IMP=null;
-  if(k==="help"){ if(S.view!=="help") S.prevView=S.view; S.view="help"; return; }
-  if(S.view==="help"||S.view==="tpl") S.view=S.prevView&&S.prevView!=="help"?S.prevView:"plan";
+  if(k==="help"||k==="method"){ if(S.view!=="help"&&S.view!=="method") S.prevView=S.view; S.view=k; return; }
+  if(S.view==="help"||S.view==="method"||S.view==="tpl") S.view=S.prevView&&S.prevView!=="help"&&S.prevView!=="method"?S.prevView:"plan";
   if(k==="wind"){ S.mode="wind"; S.side="wind"; }
   else if(k==="snow"){ S.mode="snow"; S.side="wind"; if(S.view==="walls") S.view="plan"; }
   else if(k==="posts"){ S.mode="posts"; postsSt(); S.side="posts"; S.view="plan"; }
@@ -2559,12 +2578,12 @@ function viewRail(){ const k=secOf(), ic=issueCount(), se=siteIssues().length, o
   const pill=(x,t,v)=>`<button class="pl ${on(x)}" data-act="sec" data-v="${x}" title="${t} — открыть настройки"><em>${t}</em><b>${v}</b>${badge[x]||""}</button>`;
   return `<nav class="rail cmd" aria-label="Разделы"><button class="pk" data-act="pal" title="Найти настройку или действие (Ctrl+K)">${IC("tune")}<span>Ctrl K</span></button>
    ${pill("building","Здание",pillSum("building"))}${pill("site","Район",pillSum("site"))}${pill("wind","Ветер",pillSum("wind"))}<button class="pl ${S.pop&&k==="wind"?"":""}" data-act="sec" data-v="wind" title="Внутреннее давление — настройки ветра"><em>cpi</em><b>${pillSum("cpi")}</b></button>${pill("snow","Снег",pillSum("snow"))}${pill("posts","Сооружения",pillSum("posts"))}
-   <button class="pl ic ${k==="help"?"on":""}" data-act="sec" data-v="help" title="Инструкция и база норм">${IC("help")}</button></nav>`; }
+   <button class="pl ic ${k==="method"?"on":""}" data-act="sec" data-v="method" title="Методология: примеры расчёта по каждому пункту норм с проверкой программы">${IC("calculate")}</button><button class="pl ic ${k==="help"?"on":""}" data-act="sec" data-v="help" title="Инструкция и база норм">${IC("help")}</button></nav>`; }
 // палитра команд: всё, что можно сделать, — по названию
-const PAL=()=>[...SECS.map(([k,,t])=>[t+" — настройки","sec",k]),["Инструкция","sec","help"],["Вид: план","view","plan"],["Вид: разрез","view","sec"],["Вид: 3D","view","3d"],["Вид: развёртка стен","view","walls"],["Вид: таблица нагрузок","view","loads"],
+const PAL=()=>[...SECS.map(([k,,t])=>[t+" — настройки","sec",k]),["Инструкция","sec","help"],["Методология — примеры расчёта по пунктам норм","sec","method"],["Вид: план","view","plan"],["Вид: разрез","view","sec"],["Вид: 3D","view","3d"],["Вид: развёртка стен","view","walls"],["Вид: таблица нагрузок","view","loads"],
   ...["N","S","W","E"].map(d=>[`Ветер на ось ${wallLabel(allBlocks(),d)} ${SIDE_ARROW[d]} — вкл./выкл.`,"toggleDir",d]),["Скачать DXF ветра","dxfOut","wind"],["Скачать DXF снега","dxfOut","snow"],["Скачать расчёт Excel","dlBook",""],["Сверить с ЛИРА-САПР (.txt)…","liraIn",""],["Сохранить проект в файл","saveJson",""],["Открыть проект…","openJson",""],["Загрузить план DXF…","dxfIn",""],["Новое здание из шаблона…","view","tpl"]];
 function viewPal(){ if(!S.palOpen) return ""; return `<div class="pal" role="dialog" aria-label="Команды"><div class="pbox"><input id="palq" placeholder="Что сделать? Например: снег, DXF, ось К…" autocomplete="off"><div class="plist">${PAL().map(([t,a,v])=>`<button data-act="${a}" ${a==="dxfOut"?`data-m="${v}"`:`data-v="${v}"`} data-pal="${esc(t.toLowerCase())}">${esc(t)}</button>`).join("")}</div><div class="fhint">↑↓ Enter — выполнить · Esc — закрыть</div></div></div>`; }
-function viewSide(){ const k=secOf(); if(k==="help"||!S.pop) return "";
+function viewSide(){ const k=secOf(); if(k==="help"||k==="method"||!S.pop) return "";
   const T={building:["Здание","корпуса, оси, кровли, прогоны и колонны"],site:["Площадка","район, местность, рельеф — общие для ветра и снега"],wind:["Ветер","направления, cpi, cs·cd, правила расчёта"],snow:["Снег","схемы, особые воздействия"],posts:["Сооружения","стойки, навесы, стены и ограждения, щиты, сферы, флаги, мосты"],out:["Выгрузка","Excel, DXF, сверка, проект"]}[k];
   const body=k==="site"?sideSite():k==="wind"?sideWind():k==="snow"?sideSnow():k==="posts"?sidePosts():k==="out"?sideOut():sideBuilding();
   return `<aside class="side"><div class="shead"><div style="flex:1;min-width:0"><h2>${T[0]}</h2><div class="sub">${T[1]}</div></div><button class="b ghost icon px" data-act="sideTog" title="Закрыть (Esc)">✕</button><button class="hidden" data-x title="Скрыть панель">${IC("vertical_split")}</button></div>
@@ -2787,6 +2806,8 @@ function sideWind(){
 // ================= ПРАВАЯ ЧАСТЬ: чертёж и нагрузки =================
 const VIC={plan:"grid_view",sec:"swap_vert","3d":"view_in_ar",walls:"view_column",loads:"table_view",lira:"fact_check",help:"help"};
 function viewStage(){
+  if(S.view==="method"&&!IMP){ const pv=S.prevView&&!["help","method","tpl"].includes(S.prevView)?S.prevView:"plan";
+    return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Сооружения"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div><span style="flex:1"></span><button class="b" data-act="methPrint" title="Печать или сохранение в PDF">${IC("download")}<span class="tl">Печать / PDF</span></button></div><div class="sarea msarea">${typeof viewMethod==="function"?viewMethod():`<div class="msg err">Файл method.js не загрузился.</div>`}</div></section>`; }
   if(S.view==="help"&&!IMP){ const pv=S.prevView&&S.prevView!=="help"&&S.prevView!=="tpl"?S.prevView:"plan";
     return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Стойки и навесы"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div></div><div class="sarea">${viewHelp()}</div></section>`; }
   if(!S.cases.find(c=>c.id===S.curCase)) S.curCase=S.cases[0]?.id;
@@ -2905,7 +2926,7 @@ function render(){
   const a=document.activeElement, fid=a&&a.id, sel0=a&&a.selectionStart;
   const sb=$(".sbody"), sTop=sb?sb.scrollTop:0, ar=$(".sarea"), aTop=ar?ar.scrollTop:0;
   savePZ();
-  secOf(); document.body.classList.add("mn"); document.body.classList.toggle("hassel",!!(S.selZone||S.selEl||S.snowPt)); document.body.classList.toggle("haspop",!!S.pop&&secOf()!=="help");
+  secOf(); document.body.classList.add("mn"); document.body.classList.toggle("hassel",!!(S.selZone||S.selEl||S.snowPt)); document.body.classList.toggle("haspop",!!S.pop&&secOf()!=="help"&&secOf()!=="method");
   $("#app").innerHTML=viewTop()+`<div class="app">${stageSafe()}${viewSide()}${viewRail()}${viewPal()}</div>`;
   if(S.palOpen){ const q=$("#palq"); if(q){ q.focus(); } }
   if($(".sbody")) $(".sbody").scrollTop=sTop; if($(".sarea")) $(".sarea").scrollTop=aTop;
@@ -2983,7 +3004,7 @@ document.addEventListener("click",async e=>{
   if(a==="zin"){ PZ&&PZ.zoomIn(); return; } if(a==="zout"){ PZ&&PZ.zoomOut(); return; } if(a==="zfit"){ if(PZ){ PZ.resize(); PZ.fit(); PZ.center(); } return; }
   if(a==="undo") return histGo(true); if(a==="redo") return histGo(false);
   if(a==="side"){ S.side=b.dataset.v; S.sec=b.dataset.v==="posts"?"posts":b.dataset.v; }
-  if(a==="sec"){ goSec(b.dataset.v); S.pop=b.dataset.v!=="help"; S.palOpen=false; }
+  if(a==="sec"){ goSec(b.dataset.v); S.pop=b.dataset.v!=="help"&&b.dataset.v!=="method"; S.palOpen=false; }
   if(a==="sideTog"){ S.pop=false; }
   if(a==="pal"){ S.palOpen=!S.palOpen; }
   if(b.closest(".pal")&&a!=="pal") S.palOpen=false;
@@ -2998,6 +3019,8 @@ document.addEventListener("click",async e=>{
   if(a==="anim"){ S.anim=!S.anim; }
   if(a==="mode"){ S.sec=b.dataset.v; S.mode=b.dataset.v; S.selZone=null; S.selEl=null; S.snowPt=null; if(S.mode==="posts"){ postsSt(); if(S.side!=="site") S.side="posts"; if(S.view!=="help") S.view="plan"; } else if(S.side==="posts") S.side="building"; if(S.mode==="snow"&&S.view==="walls") S.view="plan"; }
   if(a==="snowSc"){ S.snowSc=+b.dataset.v; S.snowPt=null; }
+  if(a==="methGo"){ S.methSec=b.dataset.v; document.querySelectorAll(".mtoc button").forEach(x=>x.classList.toggle("on",x===b)); const el=document.getElementById("m-"+b.dataset.v); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); return; }
+  if(a==="methPrint"){ window.print(); return; }
   if(a==="helpGo"){ S.helpSec=b.dataset.v; document.querySelectorAll(".htoc button").forEach(x=>x.classList.toggle("on",x===b)); const el=document.getElementById("h-"+b.dataset.v); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); return; }
   if(a==="closeCard"){ S.selZone=null; S.selEl=null; S.snowPt=null; }
   if(a==="epure"){ S.epure=S.epure===false; }
