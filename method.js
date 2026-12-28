@@ -22,22 +22,23 @@ const blkM=o=>({id:"m1",name:"Здание",x:0,y:0,nx0:1,ly0:"А",lxc:"",lyc:""
 function build(s,blocks,dirs){ s.blocks=blocks; s.cases=(dirs||["S"]).map(d=>newCase(s,d)); }
 
 // ---------- построитель текста примера ----------
-function Ctx(){ this.o=[]; this.rows=[]; this.n=0; this.ok=0; this.bad=0; this.badList=[]; }
+function Ctx(){ this.it=[]; this.o=[]; this.rows=[]; this.n=0; this.ok=0; this.bad=0; this.badList=[]; }
 Ctx.prototype={
   flush(){ if(!this.rows.length) return; this.o.push(`<div class="tbl mtab"><table><thead><tr><th>№</th><th>Величина и пункт норм</th><th>Формула и подстановка</th><th class="num">Результат</th><th class="num">Программа</th><th></th></tr></thead><tbody>${this.rows.join("")}</tbody></table></div>`); this.rows=[]; },
-  p(t){ this.flush(); this.o.push(`<p>${t}</p>`); return this; },
-  h(t){ this.flush(); this.o.push(`<h4>${t}</h4>`); return this; },
-  note(t){ this.flush(); this.o.push(`<div class="mnote"><b>Комментарий.</b> ${t}</div>`); return this; },
-  warn(t){ this.flush(); this.o.push(`<div class="msg warn">${t}</div>`); return this; },
-  given(rows){ this.flush(); this.o.push(`<div class="tbl mtab"><table><thead><tr><th>Исходные данные</th><th class="num">Значение</th><th>Откуда</th></tr></thead><tbody>${rows.map(([a,b,c])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="hint">${c||""}</td></tr>`).join("")}</tbody></table></div>`); return this; },
-  table(head,rows,cls){ this.flush(); this.o.push(`<div class="tbl mtab"><table><thead><tr>${head.map((t,i)=>`<th${i?' class="num"':""}>${t}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((v,i)=>`<td${i?' class="num"':""}>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`); return this; },
-  svg(s){ this.flush(); this.o.push(`<div class="msvg">${s}</div>`); return this; },
+  p(t){ this.flush(); this.it.push({k:"p",t}); this.o.push(`<p>${t}</p>`); return this; },
+  h(t){ this.flush(); this.it.push({k:"h",t}); this.o.push(`<h4>${t}</h4>`); return this; },
+  note(t){ this.flush(); this.it.push({k:"note",t}); this.o.push(`<div class="mnote"><b>Комментарий.</b> ${t}</div>`); return this; },
+  warn(t){ this.flush(); this.it.push({k:"warn",t}); this.o.push(`<div class="msg warn">${t}</div>`); return this; },
+  given(rows){ this.flush(); this.it.push({k:"given",rows:rows.map(r=>r.map(String))}); this.o.push(`<div class="tbl mtab"><table><thead><tr><th>Исходные данные</th><th class="num">Значение</th><th>Откуда</th></tr></thead><tbody>${rows.map(([a,b,c])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="hint">${c||""}</td></tr>`).join("")}</tbody></table></div>`); return this; },
+  table(head,rows,cls){ this.flush(); this.it.push({k:"table",head,rows:rows.map(r=>r.map(String))}); this.o.push(`<div class="tbl mtab"><table><thead><tr>${head.map((t,i)=>`<th${i?' class="num"':""}>${t}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((v,i)=>`<td${i?' class="num"':""}>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`); return this; },
+  svg(s){ this.flush(); this.it.push({k:"svg",s}); this.o.push(`<div class="msvg">${s}</div>`); return this; },
   fig(src,cap){ this.flush(); const f=NORMS.items[src]?figOf(src):src; if(!f) return this;
-    const lab=cap||(FIGS().find(x=>x[0]===f)||[,,""])[2]; this.o.push(`<details class="mfig"><summary>Посмотреть в нормах: ${esc2(lab)}</summary><img loading="lazy" src="norms/${esc2(f)}" alt="${esc2(lab)}"></details>`); return this; },
+    const lab=cap||(FIGS().find(x=>x[0]===f)||[,,""])[2]; this.it.push({k:"fig",f,lab}); this.o.push(`<details class="mfig"><summary>Посмотреть в нормах: ${esc2(lab)}</summary><img loading="lazy" src="norms/${esc2(f)}" alt="${esc2(lab)}"></details>`); return this; },
   // шаг: t — что считаем, r — пункт норм, f — формула, s — подстановка, v — результат, u — единица, d — знаков, pr — значение программы
   step(o){ this.n++; let chk="", pv="";
     if(o.pr!==undefined&&o.pr!==null){ const pr=+o.pr, ok=isFinite(pr)&&Math.abs(o.v-pr)<=TOL*Math.max(1,Math.abs(o.v)); if(ok) this.ok++; else { this.bad++; this.badList.push(o.t); }
       pv=F(pr,o.d??3); chk=`<span class="${ok?"mok":"mbad"}" title="${ok?"совпало с программой":"расхождение с программой"}">${ok?"✓":"✗"}</span>`; }
+    this.it.push({k:"step",n:this.n,t:o.t,r:o.r||"",f:o.f||"",s:o.s||"",v:typeof o.v==="string"?o.v:F(o.v,o.d??3),u:o.u||"",pv,chk:o.pr!==undefined&&o.pr!==null?(chk.includes("mok")?"ok":"bad"):""});
     this.rows.push(`<tr><td class="mono">${this.n}</td><td><b>${o.t}</b>${o.r?`<div class="hint">${o.r}</div>`:""}</td><td class="mf">${o.f?`<div>${o.f}</div>`:""}${o.s?`<div class="hint">${o.s}</div>`:""}</td><td class="num"><b>${typeof o.v==="string"?o.v:F(o.v,o.d??3)}</b>${o.u?` <span class="hint">${o.u}</span>`:""}</td><td class="num">${pv}</td><td>${chk}</td></tr>`); return o.v; },
   html(){ this.flush(); return this.o.join(""); } };
 
@@ -699,7 +700,7 @@ ex({id:"s-acc",g:"Снег",t:"Особые снеговые наносы (пр�
 // ---------- вкладка «Методология» ----------
 let RES=null;
 function runAll(){ if(RES) return RES; RES=EX.map(e=>{ const C=new Ctx(); let err=null; try{ e.run(C); }catch(x){ err=x; console.error("Методология: "+e.id,x); }
-  return {e,html:C.html(),n:C.n,ok:C.ok,bad:C.bad,badList:C.badList,err}; }); return RES; }
+  return {e,html:C.html(),items:C.it,n:C.n,ok:C.ok,bad:C.bad,badList:C.badList,err}; }); return RES; }
 window.methodResults=runAll;
 window.viewMethod=function(){ const R=runAll(), groups=[...new Set(R.map(r=>r.e.g))];
   const ok=R.reduce((a,r)=>a+r.ok,0), bad=R.reduce((a,r)=>a+r.bad,0), steps=R.reduce((a,r)=>a+r.n,0), errs=R.filter(r=>r.err).length;
