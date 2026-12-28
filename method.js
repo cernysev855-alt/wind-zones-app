@@ -16,7 +16,7 @@ const FIGS=()=>NORMS.figs||[];
 function sandbox(setup,fn){
   const sv={S,MEMO,CALC,SNOWC};
   try{ S=exampleState(); S.blocks=[]; S.cases=[]; S.ov={}; S.posts=[]; S.snow={region:"III",skMan:1.5,Ce:1,Ct:1}; S.title="Методология";
-    if(setup) setup(S); MEMO={key:null}; CALC={key:null,val:null}; SNOWC={key:null}; return fn(); }
+    if(setup) setup(S); if(window.METH_CUR) window.METH_CUR.push(JSON.parse(JSON.stringify(S))); MEMO={key:null}; CALC={key:null,val:null}; SNOWC={key:null}; return fn(); }
   finally{ S=sv.S; MEMO=sv.MEMO; CALC=sv.CALC; SNOWC=sv.SNOWC; } }
 const blkM=o=>({id:"m1",name:"Здание",x:0,y:0,nx0:1,ly0:"А",lxc:"",lyc:"",hi:"S",eave:"sharp",hp:1,r:1,beta:45,purl:"",purlDir:"X",alpha:0,...o});
 function build(s,blocks,dirs){ s.blocks=blocks; s.cases=(dirs||["S"]).map(d=>newCase(s,d)); }
@@ -38,7 +38,7 @@ Ctx.prototype={
   step(o){ this.n++; let chk="", pv="";
     if(o.pr!==undefined&&o.pr!==null){ const pr=+o.pr, ok=isFinite(pr)&&Math.abs(o.v-pr)<=TOL*Math.max(1,Math.abs(o.v)); if(ok) this.ok++; else { this.bad++; this.badList.push(o.t); }
       pv=F(pr,o.d??3); chk=`<span class="${ok?"mok":"mbad"}" title="${ok?"совпало с программой":"расхождение с программой"}">${ok?"✓":"✗"}</span>`; }
-    this.it.push({k:"step",n:this.n,t:o.t,r:o.r||"",f:o.f||"",s:o.s||"",v:typeof o.v==="string"?o.v:F(o.v,o.d??3),u:o.u||"",pv,chk:o.pr!==undefined&&o.pr!==null?(chk.includes("mok")?"ok":"bad"):""});
+    this.it.push({k:"step",vn:typeof o.v==="number"?o.v:null,d:o.d??3,n:this.n,t:o.t,r:o.r||"",f:o.f||"",s:o.s||"",v:typeof o.v==="string"?o.v:F(o.v,o.d??3),u:o.u||"",pv,chk:o.pr!==undefined&&o.pr!==null?(chk.includes("mok")?"ok":"bad"):""});
     this.rows.push(`<tr><td class="mono">${this.n}</td><td><b>${o.t}</b>${o.r?`<div class="hint">${o.r}</div>`:""}</td><td class="mf">${o.f?`<div>${o.f}</div>`:""}${o.s?`<div class="hint">${o.s}</div>`:""}</td><td class="num"><b>${typeof o.v==="string"?o.v:F(o.v,o.d??3)}</b>${o.u?` <span class="hint">${o.u}</span>`:""}</td><td class="num">${pv}</td><td>${chk}</td></tr>`); return o.v; },
   html(){ this.flush(); return this.o.join(""); } };
 
@@ -699,8 +699,8 @@ ex({id:"s-acc",g:"Снег",t:"Особые снеговые наносы (пр�
 
 // ---------- вкладка «Методология» ----------
 let RES=null;
-function runAll(){ if(RES) return RES; RES=EX.map(e=>{ const C=new Ctx(); let err=null; try{ e.run(C); }catch(x){ err=x; console.error("Методология: "+e.id,x); }
-  return {e,html:C.html(),items:C.it,n:C.n,ok:C.ok,bad:C.bad,badList:C.badList,err}; }); return RES; }
+function runAll(){ if(RES) return RES; RES=EX.map(e=>{ const C=new Ctx(); let err=null; window.METH_CUR=[]; try{ e.run(C); }catch(x){ err=x; console.error("Методология: "+e.id,x); }
+  const states=window.METH_CUR; window.METH_CUR=null; return {e,states,html:C.html(),items:C.it,n:C.n,ok:C.ok,bad:C.bad,badList:C.badList,err}; }); return RES; }
 window.methodResults=runAll;
 window.viewMethod=function(){ const R=runAll(), groups=[...new Set(R.map(r=>r.e.g))];
   const ok=R.reduce((a,r)=>a+r.ok,0), bad=R.reduce((a,r)=>a+r.bad,0), steps=R.reduce((a,r)=>a+r.n,0), errs=R.filter(r=>r.err).length;
@@ -713,5 +713,5 @@ window.viewMethod=function(){ const R=runAll(), groups=[...new Set(R.map(r=>r.e.
     <p class="hint">Числа округлены для показа; сверка — по полным значениям. «Печать / PDF» — весь документ на бумагу или в PDF.</p></section>`;
   const body=R.map((r,i)=>`<section id="m-${r.e.id}"><h2>${i+1}. ${esc2(r.e.t)}</h2><div class="mref">${esc2(r.e.refs)}</div>${r.err?`<div class="msg err">Пример не посчитался: ${esc2(r.err.message||r.err)}</div>`:""}${r.html}${r.bad?`<div class="msg warn">Расхождения с программой: ${r.badList.map(esc2).join("; ")}</div>`:""}</section>`).join("");
   return `<div class="meth"><nav class="mtoc"><button data-act="methGo" data-v="intro"><span>О методологии</span></button>${toc}</nav><article class="mbody">${intro}${body}</article></div>`; };
-window.METH_EX=EX; window.METH_UTIL={sandbox,blkM,build,ip,ipc,qpHand,siteSteps,siteRows,F,zonesOf,zL,Ctx};
+window.METH_EX=EX; window.METH_UTIL={sandbox,sandboxS:(st,fn)=>sandbox(s=>{ Object.keys(s).forEach(k=>delete s[k]); Object.assign(s,JSON.parse(JSON.stringify(st))); },fn),blkM,build,ip,ipc,qpHand,siteSteps,siteRows,F,zonesOf,zL,Ctx};
 })();
