@@ -1,0 +1,158 @@
+{
+ "v": 6,
+ "tab": "building",
+ "curCase": "cmb4",
+ "selZone": null,
+ "filter": "all",
+ "rcase": null,
+ "frames": "X",
+ "hstrip": 4,
+ "hMode": "top",
+ "ziMode": "all",
+ "rule": "max",
+ "kCorr": "yes",
+ "kDef": 4,
+ "roundStep": 0.5,
+ "cpe1": "yes",
+ "sym": "auto",
+ "view": "plan",
+ "secDir": "Y",
+ "results": null,
+ "rcomb": null,
+ "src": null,
+ "site": {
+  "zone": "III",
+  "vb0man": 60,
+  "terr": 2,
+  "cpi": "undef",
+  "cpiP": 0.2,
+  "cpiN": -0.3,
+  "cpiMu": 0.5,
+  "cpiHd": 0.25,
+  "cpiR": 2,
+  "cpiCpe": 0.8,
+  "oro": "no",
+  "oroH": 20,
+  "oroLu": 200,
+  "oroLd": 200,
+  "oroX": 0,
+  "cscd": "one",
+  "cscdV": 1,
+  "cscdMe": 50000,
+  "fr": "0.04"
+ },
+ "blocks": [
+  {
+   "id": "b1",
+   "name": "Корпус",
+   "x": 0,
+   "y": 12,
+   "sx": "6*9",
+   "sy": "7.75, 6, 6, 6, 7.75",
+   "nx0": 1,
+   "ly0": "С",
+   "lyc": "С,Д,Е,F,G,К",
+   "lxc": "",
+   "h": 33.05,
+   "roof": "gableX",
+   "alpha": 5.776,
+   "hi": "S",
+   "eave": "sharp",
+   "hp": 1,
+   "r": 1,
+   "beta": 45,
+   "purlDir": "X",
+   "purl": "0.451; 2.375; 4.75; 7.75; 10.75; 13.75; 16.551; 16.949; 19.75; 22.75; 25.75; 28.75; 31.125; 33.049"
+  },
+  {
+   "id": "b2",
+   "name": "Пристройка",
+   "x": 0,
+   "y": 0,
+   "sx": "6*5",
+   "sy": "6*2",
+   "nx0": 1,
+   "ly0": "А",
+   "lyc": "А,Б,С",
+   "lxc": "",
+   "h": 13.5,
+   "roof": "mono",
+   "alpha": 5.71,
+   "hi": "S",
+   "eave": "sharp",
+   "hp": 1,
+   "r": 1,
+   "beta": 45,
+   "purlDir": "X",
+   "purl": "0.199; 3; 6; 9; 11.502"
+  }
+ ],
+ "cases": [
+  {
+   "id": "cmb4",
+   "name": "",
+   "dir": "S",
+   "groups": {
+    "b1": 1,
+    "b2": 1
+   }
+  },
+  {
+   "id": "cmb5",
+   "name": "",
+   "dir": "N",
+   "groups": {
+    "b1": 1,
+    "b2": 1
+   },
+   "excl": {
+    "W": true,
+    "E": true
+   }
+  },
+  {
+   "id": "cmb6",
+   "name": "",
+   "dir": "W",
+   "groups": {
+    "b1": 1,
+    "b2": 1
+   }
+  },
+  {
+   "id": "cmb7",
+   "name": "",
+   "dir": "E",
+   "groups": {
+    "b1": 1,
+    "b2": 1
+   },
+   "excl": {
+    "E": true
+   }
+  }
+ ],
+ "ov": {},
+ "snow": {
+  "region": "III",
+  "skMan": 1.5,
+  "Ce": 1,
+  "Ct": 1,
+  "adReg": "III",
+  "adMan": 0
+ },
+ "opt": {
+  "on": true,
+  "tol": 0.05,
+  "base": "fix",
+  "el": true,
+  "fr": true,
+  "mode": "norms"
+ },
+ "title": "Корпус нейтрализации — по модели ЛИРА «Нейтрализация итог»",
+ "pid": "pmb8",
+ "side": "building",
+ "sec": "building",
+ "bSel": "b1",
+ "check": null
+}

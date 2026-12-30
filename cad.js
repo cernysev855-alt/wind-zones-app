@@ -136,7 +136,7 @@ const rg=(lbl,bts)=>`<div class="rg"><div class="bt">${bts}</div><div class="gl"
 
 // ---------- вкладки ленты ----------
 function tabsOf(){ const st=S.mode==="posts"||STRUCT.has(objType().k);
-  return [["home","Главная"],["site","Площадка"],...(st?[["posts","Сооружения"]]:[["building","Геометрия"],["wind","Ветер"],["snow","Снег"],["res","Результаты"]]),["out","Выгрузка"],["view","Вид"]]; }
+  return [["home","Главная"],["proj","Проекты"],["site","Площадка"],...(st?[["posts","Сооружения"]]:[["building","Геометрия"],["wind","Ветер"],["snow","Снег"],["res","Результаты"]]),["out","Выгрузка"],["view","Вид"]]; }
 function curTab(){ const T=tabsOf().map(t=>t[0]); if(S.rtab&&T.includes(S.rtab)) return S.rtab; const k=secOf(); return T.includes(k)?k:T[1]; }
 function goTab(k){ S.rtab=k; S.selZone=null; S.selEl=null; const st=S.mode==="posts";
   if(["site","building","wind","snow","posts","out"].includes(k)){ goSec(k); S.pop=true; if(st){ S.mode="posts"; S.side=k==="site"?"site":"posts"; } }
@@ -150,7 +150,8 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes",{title:"Сверить с пересчитанным Excel"})+rb("lira","Сверка ЛИРА","liraIn",{title:"Сверить с ЛИРА-САПР (.txt)"})+(LIRA?rb("table","Итог ЛИРА","view",{v:"lira",on:S.view==="lira",title:"Результат сверки с ЛИРА"}):""));
   let R="";
   const opB=S.mode==="posts"?"":rg("Загружения ветра",rb("norms",S.opt&&S.opt.on?`Сокращено: ${optAnalyze().keep.length} из ${calcAll().combos.length}`:"Сократить загру­жения","cadOpt",{on:!!(S.opt&&S.opt.on),title:"Оставить только комбинации, которые дают крайние усилия в элементах и рамах (с допуском)"})+rb("table","Набор для ЛИРА","cadTT",{v:"opt",on:S.tt==="opt"}));
-  if(k==="home") R=io+rg("Файлы",rb("dxfin","План DXF","dxfIn")+rb("xls","Excel","dlBook"))+ed+rg("Объект",tyB)+ref+rg("Поиск",rb("help","Найти команду","pal",{title:"Ctrl+K"}));
+  if(k==="proj") R=rg("Проект",rb("new","Новый объект","cadNew")+rb("open","Открыть файл…","openJson")+rb("save","Сохранить в файл","saveJson"))+rg("Библиотека",rb("table","Обновить список","projLib",{title:"Заново загрузить список проектов с сайта"}));
+  else if(k==="home") R=io+rg("Файлы",rb("dxfin","План DXF","dxfIn")+rb("xls","Excel","dlBook"))+ed+rg("Объект",tyB)+ref+rg("Поиск",rb("help","Найти команду","pal",{title:"Ctrl+K"}));
   else if(k==="site") R=rg("Объект",tyB)+rg("Площадка",rb("site","Ветровой район","cadGo",{v:"site",k:"site.zone",title:"Ветровой район и местность"})+rb("snow","Снеговой район","cadGo",{v:"site",k:"snow.region"}))+rg("Внутреннее давление",rb("cpi","cpi","cadGo",{v:"wind",k:"site.cpi",title:"Коэффициент внутреннего давления cpi (п. 7.2.9)"}));
   else if(k==="building") R=rg("Объект",tyB)+rg("Геометрия",rb("block","Корпус +","bAdd",{title:"Добавить корпус"})+rb("dxfin","План DXF","dxfIn",{title:"Загрузить план из DXF"}))+rg("Вид",rb("sec","Разрез","cadMax",{v:S.vpMax==="sec"?"":"sec",on:S.vpMax==="sec",title:"Разрез на весь центр (ещё раз — четыре вида)"})+rb("zones","План","cadMax",{v:S.vpMax==="plan"?"":"plan",on:S.vpMax==="plan",title:"План на весь центр (ещё раз — четыре вида)"})+rb("grid1","3D","cadMax",{v:S.vpMax==="3d"?"":"3d",on:S.vpMax==="3d"}));
   else if(k==="wind") R=rg("Объект",tyB)+rg("Ветер",rb("dir","Направ­ления ▾","cadMenu",{v:"dirs",on:CAD.menu==="dirs",title:"Включить или выключить направления ветра"})+rb("cpi","cpi","cadGo",{v:"wind",k:"site.cpi",title:"Коэффициент внутреннего давления cpi (п. 7.2.9)"})+rb("zones","Зоны","cmode",{v:"zone",on:(S.cmode||"zone")==="zone",title:"Цвет зон по буквам"})+rb("wq","Цвет по w","cmode",{v:"w",on:S.cmode==="w",title:"Цвет зон по давлению w"}))
@@ -194,10 +195,10 @@ function navTree(){ const t=objType(), k=curTab(), B=allBlocks(), st=S.site||{};
 function propsPanel(){ const k=curTab(); let sel="", body="", title="";
   try{ if(S.mode!=="posts"&&S.mode!=="snow"&&(S.selZone||S.selEl)){ const c=curCase(); if(c){ const groups=computeCase(c); sel=S.selEl?elemCard(c):zoneCard(c,groups); title=S.selEl?"элемент":"зона"; } }
     if(S.mode==="snow"&&S.snowPt){ sel=snowCard(); title="точка"; } }catch(_){}
-  const T={home:"Проект",site:"Площадка",building:"Геометрия",wind:"Ветер",snow:"Снег",posts:"Сооружения",out:"Выгрузка",res:"Результаты",view:"Вид"}[k]||"";
+  const T={home:"Проект",proj:"Проекты",site:"Площадка",building:"Геометрия",wind:"Ветер",snow:"Снег",posts:"Сооружения",out:"Выгрузка",res:"Результаты",view:"Вид"}[k]||"";
   if(k==="site") body=sideSite(); else if(k==="building") body=sideBuilding(); else if(k==="wind") body=sideWind(); else if(k==="snow") body=sideSnow();
   else if(k==="posts") body=sidePosts(); else if(k==="out") body=sideOut();
-  else if(k==="home") body=homeBody(); else if(k==="res") body=S.mode==="snow"?sideSnow():sideWind(); else body=homeBody();
+  else if(k==="home") body=homeBody(); else if(k==="proj") body=projBody(); else if(k==="res") body=S.mode==="snow"?sideSnow():sideWind(); else body=homeBody();
   return {title:T+(title?" · "+title:""),html:(sel?`<div class="psel">${sel}</div>`:"")+`<div class="sbody pbody">${body}</div>`}; }
 function homeBody(){ const t=objType();
   return `<div class="sec"><label class="f">Название проекта<input data-path="title" value="${esc(projName())}"></label>
@@ -696,3 +697,25 @@ table.ct .neg{color:var(--suct)} table.ct .pos{color:var(--press)}
 `; const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
 try{ const q=new URLSearchParams(location.search).get("ui"); if(q==="classic"||q==="cad") S.ui=q; }catch(_){}
 render();
+// ---------- библиотека проектов: projects/index.json, открыть по ссылке ?p=имя ----------
+var PLIB=window.PLIB||{st:"idle",list:[],err:""};
+function projLib(force){ if(typeof PLIB==="undefined"||!PLIB) PLIB={st:"idle",list:[],err:""}; if(PLIB.st==="load"||(PLIB.st==="ok"&&!force)) return; PLIB={st:"load",list:[],err:""};
+  fetch("projects/index.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status))).then(d=>{ PLIB={st:"ok",list:Array.isArray(d)?d:[],err:""}; render(); })
+   .catch(err=>{ PLIB={st:"err",list:[],err:location.protocol==="file:"?"Список проектов доступен, когда программа открыта с сайта (не из файла на диске).":"Список проектов не загрузился: "+(err.message||err)}; render(); }); }
+function projOpen(id){ if(!/^[\w-]+$/.test(id)) return Promise.resolve();
+  return fetch("projects/"+id+".json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("нет файла проекта «"+id+"»"))).then(d=>{
+    if(!d||!Array.isArray(d.blocks)||!Array.isArray(d.cases)) throw new Error("файл проекта повреждён"); if(d.v!==S.v) throw new Error("проект из другой версии программы");
+    try{ keepBak(); }catch(_){} const old=S; S=d; try{ allBlocks(); allModels(); }catch(err){ S=old; throw err; }
+    S.check=null; S.pid=nid("p"); S.ui="cad"; S.rtab="proj"; HIST.silent=true; render();
+    toast("Открыт проект: "+(S.title||id)+". Прежний проект — в «Недавних» и в копии."); }).catch(err=>toast("Проект не открыт: "+(err.message||err),true)); }
+function projBody(){ projLib(); const cur=String(S.title||"");
+  const card=p=>`<div class="pcard ${cur&&cur===p.name?"on":""}"><div class="pct"><b>${esc(p.name)}</b>${p.date?`<span class="pill">${esc(p.date)}</span>`:""}</div>${p.desc?`<div class="fhint">${esc(p.desc)}</div>`:""}
+     <div class="row" style="margin-top:6px"><button class="b p" data-act="projOpen" data-v="${esc(p.id)}">${IC("folder_open")}Открыть</button>${cur&&cur===p.name?'<span class="pill ok">открыт</span>':""}</div></div>`;
+  return `<div class="sec"><h3>Проекты</h3>
+   <div class="fhint">Готовые рабочие проекты. «Открыть» заменяет текущий проект; текущий остаётся в списке «Недавние проекты» ниже и в копии.</div>
+   ${PLIB.st==="load"||PLIB.st==="idle"?`<div class="fhint">Загружаю список…</div>`:PLIB.st==="err"?`<div class="msg warn">${esc(PLIB.err)}</div>`:PLIB.list.length?`<div class="plib">${PLIB.list.map(card).join("")}</div>`:`<div class="fhint">Проектов нет.</div>`}
+   <h3 style="margin-top:12px">Недавние проекты</h3><div class="plist2">${projMenu().replace(/<label class="f"[\s\S]*?<\/label>/,"")||`<div class="fhint">Других проектов нет</div>`}</div></div>`; }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=projOpen],[data-act=projLib]"); if(!b) return; e.stopImmediatePropagation();
+  if(b.dataset.act==="projLib"){ projLib(true); render(); } else projOpen(b.dataset.v); },true);
+(function(){ const st=document.createElement("style"); st.textContent=`.plib{display:flex;flex-direction:column;gap:8px;margin-top:6px}.pcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card,transparent)}.pcard.on{border-color:var(--accent)}.pct{display:flex;gap:8px;align-items:center;justify-content:space-between}`; document.head.appendChild(st); })();
+try{ const p=new URLSearchParams(location.search).get("p"); if(p) projOpen(p).then(()=>{ try{ history.replaceState(null,"",location.pathname); }catch(_){} }); }catch(_){}
