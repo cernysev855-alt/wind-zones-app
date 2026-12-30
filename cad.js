@@ -137,7 +137,7 @@ const rg=(lbl,bts)=>`<div class="rg"><div class="bt">${bts}</div><div class="gl"
 // ---------- вкладки ленты ----------
 function tabsOf(){ const st=S.mode==="posts"||STRUCT.has(objType().k);
   return [["home","Главная"],["proj","Проекты"],["site","Площадка"],...(st?[["posts","Сооружения"]]:[["building","Геометрия"],["wind","Ветер"],["snow","Снег"],["res","Результаты"]]),["out","Выгрузка"],["view","Вид"]]; }
-function curTab(){ const T=tabsOf().map(t=>t[0]); if(S.rtab&&T.includes(S.rtab)) return S.rtab; const k=secOf(); return T.includes(k)?k:T[1]; }
+function curTab(){ const T=tabsOf().map(t=>t[0]); if(S.rtab&&T.includes(S.rtab)) return S.rtab; const k=secOf(); return T.includes(k)?k:T.includes("site")?"site":T[1]; }
 function goTab(k){ S.rtab=k; S.selZone=null; S.selEl=null; const st=S.mode==="posts";
   if(["site","building","wind","snow","posts","out"].includes(k)){ goSec(k); S.pop=true; if(st){ S.mode="posts"; S.side=k==="site"?"site":"posts"; } }
   else if(k==="res"){ if(S.mode==="snow"){} else goSec("wind"); S.pop=true; S.tblFull=true; }
@@ -146,7 +146,7 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   const tyB=rb("type",`Тип объекта<br><b>${esc(shortT(t))}</b>`,"cadNew",{title:"Тип объекта: "+t.n+" — выбрать другой",cls:"wide"});
   const io=rg("Проект",rb("new","Новый объект","cadNew")+rb("open","Открыть","openJson")+rb("save","Сохранить","saveJson"));
   const ed=rg("Правка",rb("undo","Отменить","undo",{dis:!HIST.u.length,title:"Отменить (Ctrl+Z)"})+rb("redo","Вернуть","redo",{dis:!HIST.r.length,title:"Вернуть (Ctrl+Y)"}));
-  const ref=rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}));
+  const ref=rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("xls","Методология Word","methDocx",{title:"Скачать всю методологию в Word (.docx): примеры по пунктам норм, формулы, ссылки, таблицы, рисунки, сверка с программой"})+rb("help","Инструк­ция","sec",{v:"help"}));
   const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes",{title:"Сверить с пересчитанным Excel"})+rb("lira","Сверка ЛИРА","liraIn",{title:"Сверить с ЛИРА-САПР (.txt)"})+(LIRA?rb("table","Итог ЛИРА","view",{v:"lira",on:S.view==="lira",title:"Результат сверки с ЛИРА"}):""));
   let R="";
   const opB=S.mode==="posts"?"":rg("Загружения ветра",rb("norms",S.opt&&S.opt.on?`Сокращено: ${optAnalyze().keep.length} из ${calcAll().combos.length}`:"Сократить загру­жения","cadOpt",{on:!!(S.opt&&S.opt.on),title:"Оставить только комбинации, которые дают крайние усилия в элементах и рамах (с допуском)"})+rb("table","Набор для ЛИРА","cadTT",{v:"opt",on:S.tt==="opt"}));
@@ -161,7 +161,7 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   else if(k==="posts") R=rg("Объект",tyB)+rg("Добавить",rb("posts","Стойка","pAdd")+rb("type","Навес","pAdd",{k:"canopy"})+Object.entries(OBJ_KINDS).map(([kk,tt])=>rb("block",tt.split(/[ ,]/)[0],"pAdd",{k:kk,title:tt})).join(""))+rg("Выгрузка",rb("dxf","DXF","dxfOut")+rb("xls","Excel","dlBook"));
   if(k==="out") R=rg("Объект",tyB)+opB+rg("DXF для ЛИРА-САПР",(S.mode==="posts"?rb("dxf","DXF соору­жений","dxfOut"):rb("dxf","DXF ветра","dxfOut",{m:"wind"})+rb("dxf","DXF снега","dxfOut",{m:"snow"})))+xl+io;
   else if(k==="view") R=rg("Окно",rb("grid4","4 вида","cadMax",{v:"",on:!S.vpMax})+rb("grid1","Один вид","cadMax",{v:S.vpAct||"3d",on:!!S.vpMax})+rb("table","Таблицы","cadTbl",{on:S.tblOn!==false})+rb("norms","Нормы и журнал","cadRd",{on:S.rdOn!==false}))
-    +rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}))+rg("Оформление",rb("theme","Тема","cadTheme")+rb("classic","Прежний интерфейс","cadClassic",{title:"Вернуться к прежнему интерфейсу (лента шагов слева)"}));
+    +rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("xls","Методология Word","methDocx")+rb("help","Инструк­ция","sec",{v:"help"}))+rg("Оформление",rb("theme","Тема","cadTheme")+rb("classic","Прежний интерфейс","cadClassic",{title:"Вернуться к прежнему интерфейсу (лента шагов слева)"}));
   return `<div class="rtabs" role="tablist"><button class="rt file" data-act="cadNew" title="Новый объект">Файл</button>${tabsOf().map(([kk,tt])=>`<button class="rt ${kk===k?"on":""}" data-act="cadTab" data-v="${kk}" role="tab" aria-selected="${kk===k}">${tt}</button>`).join("")}<span class="rsp"></span><button class="rt srch" data-act="pal" title="Найти команду (Ctrl+K)">Поиск команды · Ctrl K</button></div><div class="ribbon">${R}</div>`; }
 const shortT=t=>t.n.replace("Многопролётная ","многопрол. ").replace("Плоская ","плоская ").replace("Пролётное строение моста","мост").toLowerCase();
 

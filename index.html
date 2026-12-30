@@ -2827,7 +2827,7 @@ function sideWind(){
 const VIC={plan:"grid_view",sec:"swap_vert","3d":"view_in_ar",walls:"view_column",loads:"table_view",lira:"fact_check",help:"help"};
 function viewStage(){
   if(S.view==="method"&&!IMP){ const pv=S.prevView&&!["help","method","tpl"].includes(S.prevView)?S.prevView:"plan";
-    return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Сооружения"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div><span style="flex:1"></span><button class="b" data-act="methPrint" title="Печать или сохранение в PDF">${IC("download")}<span class="tl">Печать / PDF</span></button></div><div class="sarea msarea">${typeof viewMethod==="function"?viewMethod():`<div class="msg err">Файл method.js не загрузился.</div>`}</div></section>`; }
+    return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Сооружения"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div><span style="flex:1"></span><button class="b p" data-act="methDocx" title="Вся методология в Word: примеры по пунктам норм, формулы с подстановкой, ссылки на пункты, таблицы и рисунки норм, сверка с программой">${IC("download")}<span class="tl">Word (.docx)</span></button><button class="b" data-act="methPrint" title="Печать или сохранение в PDF">${IC("download")}<span class="tl">Печать / PDF</span></button></div><div class="sarea msarea">${typeof viewMethod==="function"?viewMethod():`<div class="msg err">Файл method.js не загрузился.</div>`}</div></section>`; }
   if(S.view==="help"&&!IMP){ const pv=S.prevView&&S.prevView!=="help"&&S.prevView!=="tpl"?S.prevView:"plan";
     return `<section class="stage"><div class="sbar"><span class="hint">Вернуться к чертежу:</span><div class="seg">${(S.mode==="posts"?[["plan","Стойки и навесы"]]:[["plan","План"],["sec","Разрез"],["3d","3D"],["loads","Нагрузки"]]).map(([k,t])=>`<button class="${k===pv?"on":""}" data-act="view" data-v="${k}">${t}</button>`).join("")}</div></div><div class="sarea">${viewHelp()}</div></section>`; }
   if(!S.cases.find(c=>c.id===S.curCase)) S.curCase=S.cases[0]?.id;
@@ -4561,6 +4561,7 @@ try{ render(); }catch(err){ // сохранённый проект не откр
 </script>
 <script src="opt.js"></script>
 <script src="lira_add.js"></script>
+<script src="meth_docx.js"></script>
 <script src="cad.js"></script>
 </body>
 </html>
