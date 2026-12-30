@@ -3734,25 +3734,25 @@ function snowSchemes(){ const B=allBlocks(), steps=snowSteps(B), vals=snowValley
   if(steps.length) sch.push({id:"D",kind:"d",steps,name:"Снеговой мешок у перепада высот",short:"мешок у перепада"});
   const par=snowParapets(B); if(par.length) sch.push({id:"P",kind:"p",par,name:"Снег у парапетов (п. 6.2, рис. 6.1)",short:"у парапетов"});
   const obs=snowObs(B); if(obs.length) sch.push({id:"O",kind:"o",obs,name:"Снег у надстроек на кровле (п. 6.2, рис. 6.1)",short:"у надстроек"});
-  if(snowSt().adOn!=="no"&&snowSAd()>0) sch.filter(x=>x.kind==="u"||x.kind==="g"||x.kind==="v"||x.kind==="d"||x.kind==="p"||x.kind==="o"||x.kind==="cyl").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Особая: чрезвычайный снегопад sAd — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"sAd: "+x.short}));
+  if(snowSt().adOn!=="no"&&snowSAd()>0) sch.filter(x=>x.kind==="u"||x.kind==="g"||x.kind==="v"||x.kind==="d"||x.kind==="p"||x.kind==="o"||x.kind==="cyl").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Чрезвычайный снегопад (особая ситуация, sAd) — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"Чрезвычайный снегопад: "+x.short}));
   if(snowSt().acc!=="no") snowAccSchemes(B,vals,steps,par).forEach(x=>sch.push(x));
   sch.forEach((x,i)=>x.tag="S"+(i+1)); return sch; }
 // Приложение В — чрезвычайные (особые) наносы, НП.2.2.2: аварийное воздействие; s = μ·sk (ф. 5.3, без Ce и Ct); рядом на кровле снега нет (В.1(2))
 function snowAccSchemes(B,vals,steps,par){ const sk=snowSk50()||1, out=[];
   // В.2: разжелобки (ендовы): μ1 = min(2h/sk; 2b3/(ls1+ls2); 5), ls1 = b1, ls2 = b2; b3 — три ската (пролёт × 1,5, В.2(3)); h — высота конька над разжелобком (в запас — больший из двух)
   vals.forEach((v,i)=>{ const hP=v.lP*Math.tan(v.aP*Math.PI/180), hQ=v.lQ*Math.tan(v.aQ*Math.PI/180), h=Math.max(hP,hQ), b3=NORMS.val("s.B").b3k*(v.lP+v.lQ), ls=v.lP+v.lQ;
-    const PB=NORMS.val("s.B"), mu=Math.min(2*h/sk,2*b3/ls,PB.valleyMax); out.push({id:"BV"+i,kind:"bv",acc:true,v,h,b3,mu,name:`Особая: нанос в разжелобке ${v.P.name} / ${v.Q.name} (Прил. В, рис. В.1)`,short:`особ. разжелобок ${v.P.name}/${v.Q.name}`}); });
+    const PB=NORMS.val("s.B"), mu=Math.min(2*h/sk,2*b3/ls,PB.valleyMax); out.push({id:"BV"+i,kind:"bv",acc:true,v,h,b3,mu,name:`Чрезвычайный нанос в разжелобке ${v.P.name} / ${v.Q.name} (Прил. В, рис. В.1)`,short:`Чрезвычайный нанос в ендове ${v.P.name}/${v.Q.name}`}); });
   // В.3: перепад высот: μ3 = min(2h/sk; 2b/ls; 8), b = max(b1; b2), ls = min(5h; b1; 15 м), b1 — нижняя кровля; табл. В.1 — по уклону нижней кровли
   if(steps.length){ const st2=steps.map(st=>{ const PB=NORMS.val("s.B"), bL=st.b2, bU=st.b1, ls=Math.min(PB.lsH*st.h,bL,PB.lsMax), mu3=Math.min(2*st.h/sk,2*Math.max(bL,bU)/ls,PB.stepMax), be=roofA(st.L);
       const mu=mu3*NORMS.lin(NORMS.cur("s.T.B1","mu2"),be); return {st,ls,mu3,be,mu}; }).filter(x=>x.mu>0);
-    if(st2.length) out.push({id:"BD",kind:"bd",acc:true,st2,name:"Особая: нанос у перепада высот (Прил. В, рис. В.2, табл. В.1)",short:"особ. нанос у перепада"}); }
+    if(st2.length) out.push({id:"BD",kind:"bd",acc:true,st2,name:"Чрезвычайный нанос у перепада высот (особая ситуация, прил. В, рис. В.2, табл. В.1)",short:"Чрезвычайный нанос у перепада"}); }
   // В.4(4): парапеты: μ = min(2h/sk; 2b/ls; 8), ls = min(5h; b1; 15 м); b — размер кровли поперёк парапета
   const PB=NORMS.val("s.B"), bp=par.map(pp=>{ const b=pp.b, f=L=>{ const ls=Math.min(PB.lsH*pp.h,L,PB.lsMax); return {ls,mu:Math.min(2*pp.h/sk,2*L/ls,PB.stepMax)}; }; return {b,h:pp.h,ns:f(b.Ly),we:f(b.Lx)}; });
   // В.4(2): у надстроек: μ = min(2h/sk; 5), ls = min(5h; b), h ≤ 1 м; надстройка выше 1 м и уже 2 м — h = min(высота; ширина); площадь ≤ 1 м² — не учитывается
   const bo=snowObs(B).map(q=>{ const w=Math.max(q.o.x1-q.o.x0,q.o.y1-q.o.y0), hh=q.h>1&&Math.min(q.o.x1-q.o.x0,q.o.y1-q.o.y0)<=2?Math.min(q.h,Math.min(q.o.x1-q.o.x0,q.o.y1-q.o.y0)):q.h;
     if(w*q.h<=1+1e-9) return null; if(q.h>1&&Math.min(q.o.x1-q.o.x0,q.o.y1-q.o.y0)>2) return null; /* В.4(2b): выше 1 м — только узкие (≤ 2 м) */ const L=Math.min(q.b.Lx,q.b.Ly), ls=Math.min(PB.lsH*hh,L), mu=Math.min(2*hh/sk,PB.valleyMax); return {...q,hh,ls,mu}; }).filter(Boolean);
-  if(bo.length) out.push({id:"BO",kind:"bo",acc:true,bo,name:"Особая: нанос у надстроек (Прил. В, рис. В.3)",short:"особ. у надстроек"});
-  if(bp.length) out.push({id:"BP",kind:"bp",acc:true,bp,name:"Особая: нанос у парапетов (Прил. В, рис. В.4)",short:"особ. у парапетов"});
+  if(bo.length) out.push({id:"BO",kind:"bo",acc:true,bo,name:"Чрезвычайный нанос у надстроек (особая ситуация, прил. В, рис. В.3)",short:"Чрезвычайный нанос у надстроек"});
+  if(bp.length) out.push({id:"BP",kind:"bp",acc:true,bp,name:"Чрезвычайный нанос у парапетов (особая ситуация, прил. В, рис. В.4)",short:"Чрезвычайный нанос у парапетов"});
   return out; }
 // надстройки на кровле (вентшахты, фонари, оборудование): «x1 x2 y1 y2 h; …» от левого верхнего угла корпуса
 function obsList(b){ return String(b.obs||"").split(";").map(t=>t.trim()).filter(Boolean).map(t=>t.replace(/,(?=\d)/g,".").split(/[\s/]+/).map(Number)).filter(a=>a.length===5&&a.every(isFinite)&&a[1]>a[0]&&a[3]>a[2]&&a[4]>0).map(([x1,x2,y1,y2,h])=>({x0:b.x+x1,x1:b.x+x2,y0:b.y+y1,y1:b.y+y2,h})); }
