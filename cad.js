@@ -147,19 +147,19 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   const io=rg("Проект",rb("new","Новый объект","cadNew")+rb("open","Открыть","openJson")+rb("save","Сохранить","saveJson"));
   const ed=rg("Правка",rb("undo","Отменить","undo",{dis:!HIST.u.length,title:"Отменить (Ctrl+Z)"})+rb("redo","Вернуть","redo",{dis:!HIST.r.length,title:"Вернуть (Ctrl+Y)"}));
   const ref=rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}));
-  const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes")+rb("lira","Сверка ЛИРА","liraIn"));
+  const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes",{title:"Сверить с пересчитанным Excel"})+rb("lira","Сверка ЛИРА","liraIn",{title:"Сверить с ЛИРА-САПР (.txt)"})+(LIRA?rb("table","Итог ЛИРА","view",{v:"lira",on:S.view==="lira",title:"Результат сверки с ЛИРА"}):""));
   let R="";
-  if(k==="home") R=io+ed+rg("Объект",tyB)+ref;
+  if(k==="home") R=io+rg("Файлы",rb("dxfin","План DXF","dxfIn")+rb("xls","Excel","dlBook"))+ed+rg("Объект",tyB)+ref+rg("Поиск",rb("help","Найти команду","pal",{title:"Ctrl+K"}));
   else if(k==="site") R=rg("Объект",tyB)+rg("Площадка",rb("site","Район и местность","cadTab",{v:"site",on:true}))+rg("Внутреннее давление",rb("cpi","cpi","cadTab",{v:"wind"}));
   else if(k==="building") R=rg("Объект",tyB)+rg("Геометрия",rb("block","Корпус +","bAdd",{title:"Добавить корпус"})+rb("dxfin","План DXF","dxfIn",{title:"Загрузить план из DXF"}))+rg("Вид",rb("sec","Разрез","cadVp",{v:"sec"})+rb("zones","План","cadVp",{v:"plan"}));
   else if(k==="wind") R=rg("Объект",tyB)+rg("Ветер",rb("dir","Направ­ления","cadDirs")+rb("cpi","cpi","cadTab",{v:"wind"})+rb("zones","Зоны","cmode",{v:"zone",on:(S.cmode||"zone")==="zone",title:"Цвет зон по буквам"})+rb("wq","Цвет по w","cmode",{v:"w",on:S.cmode==="w",title:"Цвет зон по давлению w"}))
-    +rg("Элементы",rb("elem","q на элементах","lbl",{v:S.lbl==="q"?"letter":"q",on:S.lbl==="q"})+rb("heat","Карта q","heat",{on:!!S.heat})+rb("sec","Эпюра w","epure",{on:S.epure!==false}))+rg("Вид",rb("anim",S.anim?"Стоп":"Обтекание","anim",{on:!!S.anim}))+xl;
+    +rg("Подписи на плане",[["letter","Буквы","zones"],["cpe","cpe","cpi"],["w","w, кПа","wq"],["q","q, кН/м","elem"]].map(([v,t,ic])=>rb(ic,t,"lbl",{v,on:(S.lbl||"letter")===v,title:"Подписи на плане: "+t})).join(""))+rg("Элементы",rb("heat","Карта q","heat",{on:!!S.heat,title:"Цвет колонн и прогонов по max |q|"})+rb("sec","Эпюра w","epure",{on:S.epure!==false,title:"Эпюра w на разрезе"})+rb("wq","Стрелки 3D","arr3",{on:S.arr3!==false,title:"Стрелки давления в 3D"}))+rg("Вид",rb("anim",S.anim?"Стоп":"Обтекание","anim",{on:!!S.anim}))+xl;
   else if(k==="snow") R=rg("Объект",tyB)+rg("Снег",rb("snow","Район sk","cadTab",{v:"snow"})+rb("mu","Схемы","cadTT",{v:"snow"})+rb("drift","q на прогонах","lbl",{v:S.lbl==="q"?"letter":"q",on:S.lbl==="q"}))+rg("Выгрузка",rb("dxf","DXF снега","dxfOut",{m:"snow"})+rb("xls","Excel","dlBook"));
   else if(k==="res") R=rg("Объект",tyB)+rg("Таблицы",rb("table","Зоны","cadTT",{v:"zones",on:S.tt==="zones"||!S.tt})+rb("elem","Комбинации и элементы","cadTT",{v:"loads",on:S.tt==="loads"})+rb("snow","Снег","cadTT",{v:"snow",on:S.tt==="snow"})+rb("norms","Проверки","cadTT",{v:"chk",on:S.tt==="chk"}))+xl;
   else if(k==="posts") R=rg("Объект",tyB)+rg("Добавить",rb("posts","Стойка","pAdd")+rb("type","Навес","pAdd",{k:"canopy"})+Object.entries(OBJ_KINDS).map(([kk,tt])=>rb("block",tt.split(/[ ,]/)[0],"pAdd",{k:kk,title:tt})).join(""))+rg("Выгрузка",rb("dxf","DXF","dxfOut")+rb("xls","Excel","dlBook"));
-  else if(k==="out") R=rg("DXF для ЛИРА-САПР",(S.mode==="posts"?rb("dxf","DXF соору­жений","dxfOut"):rb("dxf","DXF ветра","dxfOut",{m:"wind"})+rb("dxf","DXF снега","dxfOut",{m:"snow"})))+xl+io;
+  else if(k==="out") R=rg("Объект",tyB)+rg("DXF для ЛИРА-САПР",(S.mode==="posts"?rb("dxf","DXF соору­жений","dxfOut"):rb("dxf","DXF ветра","dxfOut",{m:"wind"})+rb("dxf","DXF снега","dxfOut",{m:"snow"})))+xl+io;
   else if(k==="view") R=rg("Окно",rb("grid4","4 вида","cadMax",{v:"",on:!S.vpMax})+rb("grid1","Один вид","cadMax",{v:S.vpAct||"3d",on:!!S.vpMax})+rb("table","Таблицы","cadTbl",{on:S.tblOn!==false})+rb("norms","Нормы и журнал","cadRd",{on:S.rdOn!==false}))
-    +rg("Оформление",rb("theme","Тема","cadTheme")+rb("classic","Прежний интерфейс","cadClassic",{title:"Вернуться к прежнему интерфейсу (лента шагов слева)"}));
+    +rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}))+rg("Оформление",rb("theme","Тема","cadTheme")+rb("classic","Прежний интерфейс","cadClassic",{title:"Вернуться к прежнему интерфейсу (лента шагов слева)"}));
   return `<div class="rtabs" role="tablist"><button class="rt file" data-act="cadNew" title="Новый объект">Файл</button>${tabsOf().map(([kk,tt])=>`<button class="rt ${kk===k?"on":""}" data-act="cadTab" data-v="${kk}" role="tab" aria-selected="${kk===k}">${tt}</button>`).join("")}<span class="rsp"></span><button class="rt srch" data-act="pal" title="Найти команду (Ctrl+K)">Поиск команды · Ctrl K</button></div><div class="ribbon">${R}</div>`; }
 const shortT=t=>t.n.replace("Многопролётная ","многопрол. ").replace("Плоская ","плоская ").replace("Пролётное строение моста","мост").toLowerCase();
 
@@ -178,7 +178,8 @@ function navTree(){ const t=objType(), k=curTab(), B=allBlocks(), st=S.site||{};
   const R=calcAll(); h+=tn(2,"Ветер",{ex:"▾",sw:"#2f6fd0",sm:`${S.cases.length} напр. × ${R.combos.length} комб.`,sel:k==="wind",attr:`data-act="cadTab" data-v="wind"`});
   const c=curCase();
   S.cases.forEach(cc=>{ const on=c&&cc.id===c.id&&S.mode!=="snow";
-    h+=tn(3,`${caseTag(cc)} · на ось ${esc(String(wallLabel(B,cc.dir)))}`,{ex:on?"▾":"▸",sel:on&&!S.selZone,attr:`data-act="cadCase" data-id="${cc.id}"`});
+    const mir=(()=>{ try{ const SI=symInfo(); return SI.on&&SI.mirror[cc.id]; }catch(_){ return false; } })();
+    h+=tn(3,`${caseTag(cc)} · на ось ${esc(String(wallLabel(B,cc.dir)))}`,{ex:on?"▾":"▸",sm:mir?"зеркально":"",sel:on&&!S.selZone,attr:`data-act="cadCase" data-id="${cc.id}"`});
     if(on){ try{ const groups=computeCase(cc), seen=new Set();
       groups.flatMap(G=>G.zones).forEach(z=>{ const key=z.letter+(z.surf==="wall"?"w":"r")+(z.where||""); if(seen.has(z.id)) return; seen.add(z.id); const w=zoneW(z,cc);
         h+=tn(4,`Зона ${esc(z.letter)} <span class="wh">${esc(z.surf==="wall"?"стена":"кровля")}</span>`,{sw:zoneColor(z.letter),sm:w==null?"":fmt(w)+" кПа",sel:S.selZone===z.id,attr:`data-zid="${z.id}"`}); }); }catch(_){} } });
@@ -198,8 +199,10 @@ function propsPanel(){ const k=curTab(); let sel="", body="", title="";
   else if(k==="home") body=homeBody(); else if(k==="res") body=S.mode==="snow"?sideSnow():sideWind(); else body=homeBody();
   return {title:T+(title?" · "+title:""),html:(sel?`<div class="psel">${sel}</div>`:"")+`<div class="sbody pbody">${body}</div>`}; }
 function homeBody(){ const t=objType();
-  return `<div class="sec"><div class="hcard"><div class="hic">${tyIcon(t.k,92)}</div><div><b>${esc(t.n)}</b><div class="fhint">${esc(t.ref)}</div><button class="b" data-act="cadNew">Другой тип объекта…</button></div></div>
-   <h3>Недавние проекты</h3><div class="plist2">${projMenu()||`<div class="fhint">Других проектов нет</div>`}</div></div>`; }
+  return `<div class="sec"><label class="f">Название проекта<input data-path="title" value="${esc(projName())}"></label>
+   <div class="row"><button class="b" data-act="saveJson">${IC("download")}Сохранить в файл</button><button class="b" data-act="openJson">${IC("folder_open")}Открыть…</button><button class="b" data-act="dxfIn">${IC("upload_file")}План DXF…</button></div>
+   <div class="fhint">Проект сохраняется в браузере сам после каждой правки. Перетащите в окно: .dxf — план, .json — проект, .xlsx — сверка с Excel, .txt — сверка с ЛИРА-САПР.</div><div class="hcard"><div class="hic">${tyIcon(t.k,92)}</div><div><b>${esc(t.n)}</b><div class="fhint">${esc(t.ref)}</div><button class="b" data-act="cadNew">Другой тип объекта…</button></div></div>
+   <h3>Недавние проекты</h3><div class="plist2">${projMenu().replace(/<label class="f"[\s\S]*?<\/label>/,"")||`<div class="fhint">Других проектов нет</div>`}</div></div>`; }
 
 // ---------- виды ----------
 function vpList(){ if(S.mode==="snow") return [["3d","3D · снег"],["plan","План кровли · s"],["sec","Разрез поперёк"],allBlocks().length>1?["secX","Разрез вдоль"]:["mu","μ(α) · табл. 5.2"]];
@@ -391,6 +394,8 @@ function statusBar(){ const t=objType(); let s=`<span>Объект: <b>${esc(t.n
   try{ if(S.mode!=="posts"){ const K=siteConsts(), B=allBlocks(), h=Math.max(...B.map(b=>b.ridge)); s+=`<span>qp(${fmt(h,1)}) = ${fmt(qpAt(K,h),2)} кПа</span>`;
       if(S.mode==="snow"){ const sc=curSnow(); s+=`<span>${esc(sc.tag)}: s ≤ ${fmt(sc.smax)} кПа</span>`; } else { const c=curCase(); if(c) s+=`<span>${caseTag(c)} · ${SIDE_ARROW[c.dir]} ось ${esc(String(wallLabel(B,c.dir)))}</span>`; } } }catch(_){}
   const k=stateKey(), chk=S.check&&S.check.key===k?S.check:null; if(chk) s+=`<span>${chk.ok?"совпадает с Excel ✓":"расхождение с Excel: "+chk.bad}</span>`;
+  if(S.exportKey) s+=`<span>Excel: ${S.exportKey===k?"актуален":"<b>устарел</b>"}</span>`;
+  try{ const ic=issueCount(); if(ic.e) s+=`<span><b>ошибок в данных: ${ic.e}</b></span>`; else if(ic.w) s+=`<span>предупреждений: ${ic.w}</span>`; }catch(_){}
   return s+`<span class="rsp"></span><span>ед.: кН, м, кПа</span>`; }
 
 // ---------- диалог «Новый объект» ----------
@@ -428,7 +433,7 @@ function renderCad(){
   savePZ();
   const P=propsPanel(), t=objType(), rd=S.rdOn!==false;
   $("#app").innerHTML=`<div class="cadw ${S.tblFull?"tfull":""}">
-   <div class="ctitle"><i class="lg"></i><b>Нагрузки РК</b><span>— ${esc(projName())}</span><span class="ty">[${esc(t.n)}]</span><span class="rsp"></span><span class="tl2">СП РК EN 1991-1-4 · 1991-1-3 · НП</span></div>
+   <div class="ctitle"><i class="lg"></i><b>Нагрузки РК</b><span class="qa"><button data-act="saveJson" title="Сохранить проект в файл (Ctrl+S)">${IC("download")}</button><button data-act="undo" title="Отменить (Ctrl+Z)" ${HIST.u.length?"":"disabled"}>${IC("undo")}</button><button data-act="redo" title="Вернуть (Ctrl+Y)" ${HIST.r.length?"":"disabled"}>${IC("redo")}</button></span><span>— ${esc(projName())}</span><span class="ty">[${esc(t.n)}]</span><span class="rsp"></span><span class="tl2">СП РК EN 1991-1-4 · 1991-1-3 · НП</span></div>
    ${ribbon()}
    <div class="cmain">
     <aside class="dock"><div class="dh">Навигатор проекта</div><div class="tree">${navTree()}</div><div class="dh">Свойства <span>${esc(P.title)}</span></div><div class="pg">${P.html}</div></aside>
@@ -459,6 +464,9 @@ document.addEventListener("click",e=>{ if(!isCad()) return;
   const b=e.target.closest("[data-act]"); if(!b) return; const a=b.dataset.act, v=b.dataset.v;
   const done=()=>{ e.stopImmediatePropagation(); e.preventDefault(); render(); };
   if(a==="cadTab"){ goTab(v); return done(); }
+  if(a==="view"&&v==="tpl"){ CAD.dlg=true; CAD.dlgK=objType().k; CAD.dlgSub=null; return done(); }
+  if(a==="view"&&["plan","sec","3d","walls"].includes(v)&&S.view!=="help"&&S.view!=="method"&&S.view!=="lira"&&!IMP){ S.vpAct=v; return done(); }
+  if(a==="view"&&v==="loads"){ S.view="plan"; S.tt="loads"; S.tblOn=true; IMP=null; return done(); }
   if(a==="cadNew"){ CAD.dlg=true; CAD.dlgK=objType().k; CAD.dlgSub=null; return done(); }
   if(a==="cadDlgX"){ CAD.dlg=false; return done(); }
   if(a==="cadDlgSub"){ CAD.dlgSub=v; const f=TYPES.find(x=>x.sub===v); if(f&&TY[CAD.dlgK].sub!==v) CAD.dlgK=f.k; return done(); }
@@ -489,11 +497,25 @@ document.addEventListener("pointerup",()=>{ DRO=null; });
 document.addEventListener("wheel",e=>{ if(!e.target.closest("#o3")) return; e.preventDefault(); CAD.o3.zoom=Math.max(0.4,Math.min(8,CAD.o3.zoom*(e.deltaY<0?1.15:1/1.15))); drawO3(); },{passive:false});
 // в прежнем интерфейсе — кнопка возврата
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=cadUi]"); if(!b) return; e.stopImmediatePropagation(); S.ui="cad"; render(); },true);
+document.addEventListener("keydown",e=>{ if(!isCad()||CAD.dlg) return; if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]")) return;
+  if(/^[1-4]$/.test(e.key)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&S.view!=="help"&&S.view!=="method"){ const L=S.mode==="posts"?["o3d","odraw","oqp","ofig"]:vpList().map(x=>x[0]); S.vpAct=L[+e.key-1]; if(S.vpMax) S.vpMax=S.vpAct; e.stopImmediatePropagation(); e.preventDefault(); render(); } },true);
+document.addEventListener("dblclick",e=>{ if(!isCad()) return; const h=e.target.closest(".vh"); if(!h) return; const k=h.dataset.v; S.vpMax=S.vpMax?null:k; S.vpAct=k; render(); });
 document.addEventListener("keydown",e=>{ if(!isCad()) return; if(e.key==="Escape"&&CAD.dlg){ CAD.dlg=false; e.stopImmediatePropagation(); render(); }
   if(CAD.dlg&&e.key==="Enter"&&!e.target.closest("input,textarea,select")){ applyType(CAD.dlgK); CAD.dlg=false; e.stopImmediatePropagation(); render(); } },true);
 window.addEventListener("resize",()=>{ if(isCad()) for(const pz of Object.values(CAD.pz)){ try{ pz.resize(); pz.fit(); pz.center(); }catch(_){} } });
 try{ const th=localStorage.getItem("windzones.theme"); if(th) document.documentElement.dataset.theme=th; }catch(_){}
 })();
+// ---------- инструкция: окно программы ----------
+if(typeof HELP!=="undefined"&&!HELP.some(h=>h[0]==="cad")) HELP.unshift(["cad","grid_view","Окно программы",()=>`<p class="lead">Окно устроено как в инженерных программах: сверху лента с вкладками, слева навигатор проекта и свойства, в центре четыре вида и таблицы, справа нормы объекта и журнал расчёта.</p>
+ <h3>1. Тип объекта</h3><p>«Файл» или кнопка «Тип объекта» открывают диалог «Новый объект»: слева категории (здания однопролётные, многопролётные, с перепадами; навесы; стены и щиты; стойки, трубы, решётки; сферы и флаги; мосты), в центре значки типов, справа — превью и список разделов норм, которые будут применены. «Создать» строит объект с типовыми размерами; площадка и район сохраняются, Ctrl+Z возвращает прежний объект.</p>
+ <h3>2. Лента</h3><ul><li><b>Главная</b> — проект: новый, открыть, сохранить, отмена; методология и инструкция.</li><li><b>Площадка</b> — район, местность, рельеф, cpi, cs·cd (общие для ветра и снега).</li><li><b>Геометрия</b> — корпуса, оси, высоты, кровли, прогоны, колонны; план из DXF.</li><li><b>Ветер</b> — направления, cpi, цвет зон, подписи на плане (буквы / cpe / w / q), карта q, эпюра, стрелки 3D, обтекание; Excel и сверки.</li><li><b>Снег</b> — район sk, схемы, q на прогонах, DXF снега.</li><li><b>Результаты</b> — таблицы во весь центр: зоны, комбинации и элементы, снег, проверки.</li><li><b>Сооружения</b> (для навесов, стоек, стен, щитов, сфер, флагов, мостов) — добавление элементов.</li><li><b>Выгрузка</b> — DXF для ЛИРА-САПР, Excel с формулами, сверка с Excel и ЛИРА.</li><li><b>Вид</b> — четыре вида или один, таблицы, панель норм, тема, прежний интерфейс.</li></ul>
+ <h3>3. Навигатор и свойства</h3><p>В навигаторе — площадка, объект, корпуса, направления W1…W4 с зонами (у каждой зоны — w текущей комбинации), схемы снега, нагрузки, выгрузки. Клик по строке открывает её параметры в «Свойствах»; клик по зоне — карточку зоны (границы, qp, cpe, формула w, статус «принята / пересмотреть»).</p>
+ <h3>4. Виды</h3><p>Ветер: 3D · план зон · разрез с эпюрой w · развёртка стен. Снег: 3D · план кровли с s · разрез · график μ(α) по табл. 5.2 (для нескольких корпусов — второй разрез). Сооружения: 3D · эпюра q(z), план навеса или фасад с силами · профиль qp(z) с отметкой ze · рисунок или таблица норм. Активный вид обведён; клавиши 1–4 выбирают вид, двойной клик по заголовку или ⤢ разворачивает его. Колесо — масштаб, перетаскивание — сдвиг (в 3D — поворот).</p>
+ <h3>5. Таблицы</h3><p>«Зоны и давления» — для текущего направления: пункт норм, границы, ze, qp, cpe, k, w при cpi+ и cpi−; клик по строке выделяет зону на всех видах. «Комбинации и элементы» — нагрузки на колонны и прогоны. «Проверки» — ошибки и предупреждения ввода. ▴ разворачивает таблицы, ✕ скрывает.</p>
+ <h3>6. Нормы объекта и журнал</h3><p>Справа — только пункты норм, которые применяются к этой модели, со значениями (vb, qp, e, h/d, cpi, sk…). Список строится по модели: добавили парапет или пролёт — пункт включается сам. Свёрнутая группа «Не применимо» показывает остальные. Журнал — ход расчёта по шагам.</p>`]);
+if(typeof HELP!=="undefined") S.helpSec=S.helpSec||"cad";
+if(typeof HELP!=="undefined"){ const st=HELP.find(h=>h[0]==="start"); if(st&&!st._cad){ const o=st[3]; st[3]=()=>S.ui!=="classic"?o().replace(/<figure[\s\S]*?<\/figure>/,""):o(); st._cad=1; } }
+
 // ---------- оформление окна ----------
 (function(){ const css=`
 body.cad{overflow:hidden;background:#d9dde3}
@@ -501,7 +523,12 @@ body.cad #app{height:100vh}
 .cadw{display:grid;grid-template-rows:28px auto auto 1fr 22px;height:100vh;font:12.5px var(--f-body);color:var(--ink)}
 .ctitle{display:flex;align-items:center;gap:10px;padding:0 10px;background:#24364b;color:#e6edf5}
 .ctitle .lg{width:15px;height:15px;background:#f5a524;border-radius:3px;display:inline-block}
-.ctitle .ty{color:#f5c26b}.ctitle .tl2{color:#9fb2c7;font-size:11.5px}
+.ctitle .ty{color:#f5c26b}
+.ctitle .qa{display:flex;gap:2px}
+.ctitle .qa button{border:0;background:none;color:#cdd8e4;width:24px;height:22px;display:grid;place-items:center;border-radius:3px;cursor:pointer}
+.ctitle .qa button:hover{background:#3b5675}
+.ctitle .qa button:disabled{opacity:.35}
+.ctitle .qa .ic{width:16px;height:16px;fill:currentColor}.ctitle .tl2{color:#9fb2c7;font-size:11.5px}
 .rsp{flex:1}
 .rtabs{display:flex;align-items:flex-end;gap:2px;padding:3px 8px 0;background:#2f4660}
 .rt{border:0;background:none;color:#d5e0eb;font:500 12.5px var(--f-body);padding:5px 14px;border-radius:3px 3px 0 0;cursor:pointer}
@@ -631,7 +658,15 @@ table.ct .neg{color:var(--suct)} table.ct .pos{color:var(--press)}
 .vleg{max-width:calc(100% - 50px)}
 @media (max-width:1500px){.cmain{grid-template-columns:290px minmax(0,1fr) 250px}.nr{grid-template-columns:12px 64px 1fr}}
 @media (max-width:1100px){.cmain{grid-template-columns:290px minmax(0,1fr)}.rdock{display:none}}
-@media (max-width:760px){.cmain{grid-template-columns:1fr;overflow:auto}.dock{max-height:none}.vps{grid-template-columns:1fr;grid-template-rows:repeat(4,320px)}.dbd{grid-template-columns:1fr}}
+@media (max-width:760px){body.cad{overflow:auto}body.cad #app{height:auto}.cadw{height:auto;min-height:100vh;grid-template-rows:auto auto auto auto auto;overflow-x:hidden}
+.ctitle{flex-wrap:wrap;padding:4px 8px;min-height:28px}.ctitle .tl2,.ctitle .ty{display:none}.ctitle > span:not(.qa):not(.rsp){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.rtabs{overflow-x:auto;flex-wrap:nowrap}.rt{flex:none}.rt.srch,.rtabs .rsp{display:none}.ribbon{min-height:0}
+.cmain{display:flex;flex-direction:column;min-width:0}.dock,.center,.rdock{min-width:0}
+.tree{max-height:190px;flex:none}.pg{overflow:visible}.pg .psel{max-height:none}.pg .pbody{overflow:visible}.pg .fields{grid-template-columns:1fr}
+.center{min-height:0}.vwrap{flex:none}.vps{grid-template-columns:1fr;grid-template-rows:repeat(4,300px)}.vps.one{grid-template-rows:420px}
+.tbl2,.tbl2.full{flex:none;height:340px}.rdock{display:flex}.norms{max-height:320px}.log{flex:none;max-height:220px}
+.cstatus{flex-wrap:wrap;white-space:normal;gap:4px 14px;padding:4px 10px}
+.dlg{width:100vw;height:100vh;transform:none;left:0;top:0}.dbd{grid-template-columns:1fr;overflow:auto}.box{overflow:visible}}
 `; const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
 try{ const q=new URLSearchParams(location.search).get("ui"); if(q==="classic"||q==="cad") S.ui=q; }catch(_){}
 render();
