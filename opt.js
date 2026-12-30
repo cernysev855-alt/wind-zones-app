@@ -99,14 +99,29 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
   const RQ=reqs.map(r=>{ const o=ok(r); [...o].forEach(i=>{ if(mir.has(i)) o.add(mir.get(i)); }); return {...r,ok:o}; });
   // ОТБОР — по нагрузкам на поверхности (зоны стен и кровли) каждого направления:
   // комбинация не нужна, если в каждой зоне её давление того же знака и не больше, чем у оставленных (огибающая по зонам)
-  const ZQ=[]; const byTagI={}; C.forEach((cb,i)=>(byTagI[cb.tag]=byTagI[cb.tag]||[]).push(i));
-  Object.entries(byTagI).forEach(([tag,idx])=>{ const rows=R.zones.filter(z=>z.tag===tag); const mx=Math.max(1e-9,...rows.flatMap(z=>idx.map(i=>Math.abs(z.w[C[i].col]||0)))), e=tol*mx;
-    rows.forEach(z=>{ const v=idx.map(i=>z.w[C[i].col]||0), hi=Math.max(...v), lo=Math.min(...v), nm=`${tag}: ${z.surf}, зона ${z.letter}`;
-      if(hi>e) ZQ.push({w:nm+" — давление",ok:new Set(idx.filter((i,k)=>v[k]>=hi-e))}); if(lo<-e) ZQ.push({w:nm+" — отсос",ok:new Set(idx.filter((i,k)=>v[k]<=lo+e))}); }); });
-  ZQ.forEach(r=>[...r.ok].forEach(i=>{ if(mir.has(i)) r.ok.add(mir.get(i)); }));
-  const force=new Set((st.keep||[]).map(n=>C.findIndex(c=>c.n===n)).filter(i=>i>=0));
-  let left=ZQ.filter(r=>![...r.ok].some(i=>force.has(i))); const pick=[...force];
-  while(left.length){ const cnt=new Map(); left.forEach(r=>r.ok.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1))); let best=-1,bc=-1; cnt.forEach((c,i)=>{ if(mir.has(i)) return; if(c>bc||(c===bc&&i<best)){ bc=c; best=i; } }); if(best<0){ left=[]; break; } if(best<0) break; pick.push(best); left=left.filter(r=>!r.ok.has(best)); }
+  // ОТБОР в два этапа (по каждому направлению ветра):
+  //  1) стены: зеркальные направления симметричного здания отбрасываются целиком;
+  //  2) кровля — правило знаков по табличным cpe: вариант кровли нужен, только если в какой-то зоне он даёт
+  //     другой знак или большее по величине значение того же знака; варианты «того же знака, но меньше» и почти нулевые — лишние.
+  //  Затем cpi±: из комбинаций с оставленными вариантами кровли берутся те, что дают наибольшее давление и отсос в зонах стен и кровли.
+  const ZQ=[], byTagI={}, keepScT={}, why0=new Map(); C.forEach((cb,i)=>(byTagI[cb.tag]=byTagI[cb.tag]||[]).push(i));
+  const force=new Set((st.keep||[]).map(n=>C.findIndex(c=>c.n===n)).filter(i=>i>=0)); const pick=[...force];
+  const greedy=(reqs,cands)=>{ const out=[]; let left=reqs.filter(r=>![...r.ok].some(i=>force.has(i)||out.includes(i)));
+    while(left.length){ const cnt=new Map(); left.forEach(r=>r.ok.forEach(i=>{ if(cands.has(i)) cnt.set(i,(cnt.get(i)||0)+1); })); let best=null,bc=-1; cnt.forEach((c,i)=>{ if(c>bc||(c===bc&&String(i)<String(best))){ bc=c; best=i; } }); if(best==null) break; out.push(best); left=left.filter(r=>!r.ok.has(best)); } return out; };
+  Object.entries(byTagI).forEach(([tag,idx])=>{ if(idx.every(i=>mir.has(i))) return;
+    const rows=R.zones.filter(z=>z.tag===tag), roof=rows.filter(z=>/^Кровля/.test(String(z.surf)));
+    // 2) кровля — правило знаков по полному давлению w = cpe − cpi (cpi входит в комбинацию по п. 7.2.9):
+    //    по каждой зоне нужна комбинация с наибольшим прижимом и с наибольшим отсосом; комбинации, где в каждой зоне тот же знак и меньше, — лишние
+    const req=(zs,cand)=>{ const mx=Math.max(1e-9,...zs.flatMap(z=>cand.map(i=>Math.abs(z.w[C[i].col]||0)))), e=tol*mx, Q=[];
+      zs.forEach(z=>{ const v=cand.map(i=>z.w[C[i].col]||0), hi=Math.max(...v), lo=Math.min(...v), nm=`${tag}: ${z.surf}, зона ${z.letter}`;
+        if(hi>e) Q.push({w:nm+" — прижим/давление",ok:new Set(cand.filter((i,k)=>v[k]>=hi-e))}); if(lo<-e) Q.push({w:nm+" — отсос",ok:new Set(cand.filter((i,k)=>v[k]<=lo+e))}); }); return Q; };
+    const RQr=req(roof,idx); RQr.forEach(r=>ZQ.push(r)); greedy(RQr,new Set(idx)).forEach(i=>{ if(!pick.includes(i)) pick.push(i); });
+    // 3) стены: давление и отсос по зонам A…E — добавляется комбинация, только если оставленные их не дают
+    const RQw=req(rows.filter(z=>!roof.includes(z)),idx).filter(r=>![...r.ok].some(i=>pick.includes(i))); RQw.forEach(r=>ZQ.push(r)); greedy(RQw,new Set(idx)).forEach(i=>{ if(!pick.includes(i)) pick.push(i); });
+    keepScT[tag]={ks:[...new Set(pick.filter(i=>C[i].tag===tag).map(i=>C[i].sc+" "+C[i].cpi))],scs:[...new Set(idx.map(i=>C[i].sc))]};
+    // причины для убранных этого направления
+    idx.forEach(i=>{ if(pick.includes(i)) return; const sc=C[i].sc;
+      const o=pick.filter(j=>C[j].tag===tag).map(j=>C[j].n); why0.set(i,`в каждой зоне кровли и стен тот же знак и не больше по величине (w = cpe − cpi), чем в комбинациях ${o.join(" и ")}`); }); });
   const simple=null;
   pick.sort((a,b)=>a-b); const keep=new Set(pick);
   // покрытие: оставленные + зеркальные к ним (для симметричного здания)
@@ -120,13 +135,13 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
     const dup=pick.find(j=>C[j].tag===C[i].tag&&same(j));
     const mxT=Math.max(1e-9,...zr.flatMap(z=>C.filter(c=>c.tag===C[i].tag).map(c=>Math.abs(z.w[c.col]||0)))), eT=tol*mxT, cv=new Set();
     zr.forEach(z=>{ const v=z.w[C[i].col]||0; if(Math.abs(v)<=eT) return; const j=pick.filter(j=>C[j].tag===C[i].tag).find(j=>{ const u=z.w[C[j].col]||0; return Math.sign(u)===Math.sign(v)&&Math.abs(u)>=Math.abs(v)-eT; }); if(j!=null) cv.add(C[j].n); });
-    const why=mir.has(i)?"зеркальная к "+C[mir.get(i)].n+" (здание симметрично)":dup!=null?"дублирует "+C[dup].n:"в каждой зоне давление и отсос не больше, чем в комбинациях "+[...cv].sort((a,b)=>a-b).join(" и ");
+    const why=mir.has(i)?"зеркальная к "+C[mir.get(i)].n+" (здание симметрично, стены — одно направление)":dup!=null?"дублирует "+C[dup].n:(why0.get(i)||"давление и отсос не больше, чем в комбинациях "+[...cv].sort((a,b)=>a-b).join(" и "));
     return {i,cb:C[i],worst,ww,near:mir.has(i)&&keep.has(mir.get(i))?C[mir.get(i)]:C[near],nd,why}; });
   const gov=pick.map(i=>{ const own=ZQ.filter(r=>r.ok.has(i)&&[...r.ok].every(j=>j===i||!keep.has(j))); return {i,cb:C[i],n:own.length,ex:own.slice(0,3).map(r=>r.w)}; });
   // контроль: зеркальные комбинации отброшенного симметричного направления считаются покрытыми (элемент симметричен оставленному)
   const cover=new Set(pick); mir.forEach((j,i)=>{ if(keep.has(j)) cover.add(i); }); if(simple&&simple.mirror) C.forEach((cb,i)=>{ const mt=simple.mirror[cb.tag]; if(mt&&pick.some(j=>C[j].tag===mt&&C[j].sc===cb.sc&&C[j].cpi===cb.cpi)) cover.add(i); });
   let chk={worst:0,w:""}; RQ.forEach(r=>{ const best=Math.max(...[...cover].map(j=>r.sg*r.v[j])); const d=(r.sg*r.ext-best)/r.s; if(d>chk.worst) chk={worst:d,w:r.w}; });
-  const val={keep:pick,keepSet:keep,drop,gov,force,zN:ZQ.length,reqN:RQ.length,frames:nFr,tol,n:C.length,mode:st.mode,simple,chk};
+  const val={roofSc:keepScT,keep:pick,keepSet:keep,drop,gov,force,zN:ZQ.length,reqN:RQ.length,frames:nFr,tol,n:C.length,mode:st.mode,simple,chk};
   OPT.key=key; OPT.val=val; return val; }
 window.optAnalyze=optAnalyze;
 const optChk=e=>{ const t=e.target; if(t.type!=="checkbox"||!/^opt\./.test(t.dataset.path||"")) return; e.stopImmediatePropagation(); if(e.type==="change"){ const k=t.dataset.path.split(".")[1]; optSt()[k]=t.checked; render(); } };
@@ -145,7 +160,7 @@ window.optPanel=function(){ const st=optSt(), A=optAnalyze(), C=calcAll().combos
    <label class="f full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-path="opt.on" ${st.on?"checked":""} style="width:auto;min-height:0"> Выгружать сокращённый набор (DXF и таблицы): <b>${A.keep.length} из ${A.n}</b></label>
    <div class="fields">${sel("Допуск","opt.tol",String(st.tol),[["0.02","2 % — почти без потерь"],["0.05","5 % — рекомендуется"],["0.1","10 % — грубо"]])}${sel("Базы рам","opt.base",st.base,[["fix","жёсткие"],["pin","шарнирные"]])}</div>
    ${A.force.size?`<div class="fhint">Оставлены вручную: ${[...A.force].map(i=>C[i].n).join(", ")} <button class="b ghost" data-act="optKeepReset">сбросить</button></div>`:""}
-   ${A.mode==="norms"?`<div class="fhint">Комбинации строятся по нормам (табл. 7.4a прим. 1, п. 7.2.9 — все сочетания знаков и cpi). Затем по каждому направлению отбрасываются: <b>дубли</b> — те же давления; <b>зеркальные</b> — то же для симметричного здания с другой стороны; <b>перекрытые</b> — в каждой зоне стен и кровли давление того же знака, но не больше (с допуском), чем у оставленных комбинаций. Остаются комбинации с наибольшим давлением и наибольшим отсосом по каждой зоне.</div><div class="msg ${A.chk.worst>A.tol+1e-9?"warn":"ok"}">Контроль по каркасу (рамы M, N, Q и нагрузки на элементы): ${A.chk.worst>1e-4?`наибольшее отличие от полного набора ${fmt(A.chk.worst*100,1)} % — ${esc(A.chk.w)}${A.chk.worst>A.tol+1e-9?". Если это существенно — нажмите «оставить» у комбинации с наибольшим влиянием":""}`:"все крайние усилия полного набора сохранены"}.</div>`:""}
+   ${A.mode==="norms"?`<div class="fhint">Комбинации строятся по нормам (табл. 7.4a прим. 1, п. 7.2.9 — все сочетания знаков и cpi). Затем: <b>1) стены</b> — зеркальные направления симметричного здания отбрасываются; <b>2) кровля — правило знаков</b> по полному давлению w = cpe − cpi: по каждой зоне остаётся комбинация с наибольшим прижимом и с наибольшим отсосом; комбинации, где во всех зонах тот же знак и меньше, отбрасываются (cpi учитывается: при cpi−0,3 «малый отсос» кровли становится прижимом); <b>3) стены</b> — комбинация добавляется, только если оставленные не дают наибольшего давления или отсоса какой-то зоны.</div>${Object.entries(A.roofSc||{}).map(([t,o])=>`<div class="fhint">${t}: из ${o.scs.length*2} комбинаций оставлены ${o.ks.join(", ")}</div>`).join("")}<div class="msg ${A.chk.worst>A.tol+1e-9?"warn":"ok"}">Контроль по каркасу (рамы M, N, Q и нагрузки на элементы): ${A.chk.worst>1e-4?`наибольшее отличие от полного набора ${fmt(A.chk.worst*100,1)} % — ${esc(A.chk.w)}${A.chk.worst>A.tol+1e-9?". Если это существенно — нажмите «оставить» у комбинации с наибольшим влиянием":""}`:"все крайние усилия полного набора сохранены"}.</div>`:""}
    <div class="fhint">Проверено: ${A.reqN} крайних значений — нагрузки q на элементы${A.frames?` и усилия M, N, Q в ${A.frames} поперечных рамах`:""}. Комбинация убирается, если без неё ни одно из них не меняется больше чем на ${fmt(A.tol*100,0)} % от наибольшего значения этого усилия. Полный набор по нормам остаётся в Excel.</div>
    ${A.drop.length?`<div class="tbl"><table><thead><tr><th>Убирается</th><th>Почему</th><th class="num" title="Контроль: насколько изменится самое чувствительное усилие в раме или нагрузка на элемент, если убрать эту комбинацию">Влияние на каркас</th><th></th></tr></thead><tbody>${A.drop.map(x=>`<tr><td class="mono">${d(x.cb)}</td><td>${esc(x.why||"")}</td><td class="num ${x.worst>A.tol?"warnc":""}" title="${esc(x.ww||"ни одно усилие не меняется")}">${x.worst>1e-4?fmt(x.worst*100,1)+" %":"0 %"}</td><td><button class="b ghost" data-act="optKeep" data-v="${x.cb.n}" title="Всё-таки выгружать эту комбинацию">оставить</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="msg ok">Все комбинации нужны: каждая даёт крайнее значение какого-то усилия.</div>`}
    <details><summary>Почему оставлены ${A.keep.length}</summary><ul class="lst">${A.gov.map(g=>`<li><b>${d(g.cb)}</b> — единственная даёт ${g.n} крайн. ${g.ex.length?"(напр.: "+g.ex.map(esc).join("; ")+")":""}</li>`).join("")}</ul></details>
