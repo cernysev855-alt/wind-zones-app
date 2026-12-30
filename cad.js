@@ -149,15 +149,16 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   const ref=rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}));
   const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes",{title:"Сверить с пересчитанным Excel"})+rb("lira","Сверка ЛИРА","liraIn",{title:"Сверить с ЛИРА-САПР (.txt)"})+(LIRA?rb("table","Итог ЛИРА","view",{v:"lira",on:S.view==="lira",title:"Результат сверки с ЛИРА"}):""));
   let R="";
+  const opB=S.mode==="posts"?"":rg("Загружения ветра",rb("norms",S.opt&&S.opt.on?`Сокращено: ${optAnalyze().keep.length} из ${calcAll().combos.length}`:"Сократить загру­жения","cadOpt",{on:!!(S.opt&&S.opt.on),title:"Оставить только комбинации, которые дают крайние усилия в элементах и рамах (с допуском)"})+rb("table","Набор для ЛИРА","cadTT",{v:"opt",on:S.tt==="opt"}));
   if(k==="home") R=io+rg("Файлы",rb("dxfin","План DXF","dxfIn")+rb("xls","Excel","dlBook"))+ed+rg("Объект",tyB)+ref+rg("Поиск",rb("help","Найти команду","pal",{title:"Ctrl+K"}));
   else if(k==="site") R=rg("Объект",tyB)+rg("Площадка",rb("site","Ветровой район","cadGo",{v:"site",k:"site.zone",title:"Ветровой район и местность"})+rb("snow","Снеговой район","cadGo",{v:"site",k:"snow.region"}))+rg("Внутреннее давление",rb("cpi","cpi","cadGo",{v:"wind",k:"site.cpi",title:"Коэффициент внутреннего давления cpi (п. 7.2.9)"}));
   else if(k==="building") R=rg("Объект",tyB)+rg("Геометрия",rb("block","Корпус +","bAdd",{title:"Добавить корпус"})+rb("dxfin","План DXF","dxfIn",{title:"Загрузить план из DXF"}))+rg("Вид",rb("sec","Разрез","cadMax",{v:S.vpMax==="sec"?"":"sec",on:S.vpMax==="sec",title:"Разрез на весь центр (ещё раз — четыре вида)"})+rb("zones","План","cadMax",{v:S.vpMax==="plan"?"":"plan",on:S.vpMax==="plan",title:"План на весь центр (ещё раз — четыре вида)"})+rb("grid1","3D","cadMax",{v:S.vpMax==="3d"?"":"3d",on:S.vpMax==="3d"}));
   else if(k==="wind") R=rg("Объект",tyB)+rg("Ветер",rb("dir","Направ­ления ▾","cadMenu",{v:"dirs",on:CAD.menu==="dirs",title:"Включить или выключить направления ветра"})+rb("cpi","cpi","cadGo",{v:"wind",k:"site.cpi",title:"Коэффициент внутреннего давления cpi (п. 7.2.9)"})+rb("zones","Зоны","cmode",{v:"zone",on:(S.cmode||"zone")==="zone",title:"Цвет зон по буквам"})+rb("wq","Цвет по w","cmode",{v:"w",on:S.cmode==="w",title:"Цвет зон по давлению w"}))
     +rg("Подписи на плане",[["letter","Буквы","zones"],["cpe","cpe","cpi"],["w","w, кПа","wq"],["q","q, кН/м","elem"]].map(([v,t,ic])=>rb(ic,t,"lbl",{v,on:(S.lbl||"letter")===v,title:"Подписи на плане: "+t})).join(""))+rg("Элементы",rb("heat","Карта q","heat",{on:!!S.heat,title:"Цвет колонн и прогонов по max |q|"})+rb("sec","Эпюра w","epure",{on:S.epure!==false,title:"Эпюра w на разрезе"})+rb("wq","Стрелки 3D","arr3",{on:S.arr3!==false,title:"Стрелки давления в 3D"}))+rg("Вид",rb("anim",S.anim?"Стоп":"Обтекание","anim",{on:!!S.anim}))+xl;
   else if(k==="snow") R=rg("Объект",tyB)+rg("Снег",rb("snow","Район sk","cadGo",{v:"site",k:"snow.region",title:"Снеговой район и sk — на вкладке «Площадка»"})+rb("mu","Схемы ▾","cadMenu",{v:"snowsc",on:CAD.menu==="snowsc",title:"Выбрать схему снега"})+rb("drift","q на прогонах","lbl",{v:S.lbl==="q"?"letter":"q",on:S.lbl==="q"}))+rg("Выгрузка",rb("dxf","DXF снега","dxfOut",{m:"snow"})+rb("xls","Excel","dlBook"));
-  else if(k==="res") R=rg("Объект",tyB)+rg("Таблицы",rb("table","Зоны","cadTT",{v:"zones",on:S.tt==="zones"||!S.tt})+rb("elem","Комбинации и элементы","cadTT",{v:"loads",on:S.tt==="loads"})+rb("snow","Снег","cadTT",{v:"snow",on:S.tt==="snow"})+rb("norms","Проверки","cadTT",{v:"chk",on:S.tt==="chk"}))+xl;
+  else if(k==="res") R=rg("Объект",tyB)+opB+rg("Таблицы",rb("table","Зоны","cadTT",{v:"zones",on:S.tt==="zones"||!S.tt})+rb("elem","Комбинации и элементы","cadTT",{v:"loads",on:S.tt==="loads"})+rb("snow","Снег","cadTT",{v:"snow",on:S.tt==="snow"})+rb("norms","Проверки","cadTT",{v:"chk",on:S.tt==="chk"}))+xl;
   else if(k==="posts") R=rg("Объект",tyB)+rg("Добавить",rb("posts","Стойка","pAdd")+rb("type","Навес","pAdd",{k:"canopy"})+Object.entries(OBJ_KINDS).map(([kk,tt])=>rb("block",tt.split(/[ ,]/)[0],"pAdd",{k:kk,title:tt})).join(""))+rg("Выгрузка",rb("dxf","DXF","dxfOut")+rb("xls","Excel","dlBook"));
-  else if(k==="out") R=rg("Объект",tyB)+rg("DXF для ЛИРА-САПР",(S.mode==="posts"?rb("dxf","DXF соору­жений","dxfOut"):rb("dxf","DXF ветра","dxfOut",{m:"wind"})+rb("dxf","DXF снега","dxfOut",{m:"snow"})))+xl+io;
+  if(k==="out") R=rg("Объект",tyB)+opB+rg("DXF для ЛИРА-САПР",(S.mode==="posts"?rb("dxf","DXF соору­жений","dxfOut"):rb("dxf","DXF ветра","dxfOut",{m:"wind"})+rb("dxf","DXF снега","dxfOut",{m:"snow"})))+xl+io;
   else if(k==="view") R=rg("Окно",rb("grid4","4 вида","cadMax",{v:"",on:!S.vpMax})+rb("grid1","Один вид","cadMax",{v:S.vpAct||"3d",on:!!S.vpMax})+rb("table","Таблицы","cadTbl",{on:S.tblOn!==false})+rb("norms","Нормы и журнал","cadRd",{on:S.rdOn!==false}))
     +rg("Справка",rb("book","Методо­логия","sec",{v:"method"})+rb("help","Инструк­ция","sec",{v:"help"}))+rg("Оформление",rb("theme","Тема","cadTheme")+rb("classic","Прежний интерфейс","cadClassic",{title:"Вернуться к прежнему интерфейсу (лента шагов слева)"}));
   return `<div class="rtabs" role="tablist"><button class="rt file" data-act="cadNew" title="Новый объект">Файл</button>${tabsOf().map(([kk,tt])=>`<button class="rt ${kk===k?"on":""}" data-act="cadTab" data-v="${kk}" role="tab" aria-selected="${kk===k}">${tt}</button>`).join("")}<span class="rsp"></span><button class="rt srch" data-act="pal" title="Найти команду (Ctrl+K)">Поиск команды · Ctrl K</button></div><div class="ribbon">${R}</div>`; }
@@ -184,7 +185,7 @@ function navTree(){ const t=objType(), k=curTab(), B=allBlocks(), st=S.site||{};
       groups.flatMap(G=>G.zones).forEach(z=>{ const key=z.letter+(z.surf==="wall"?"w":"r")+(z.where||""); if(seen.has(z.id)) return; seen.add(z.id); const w=zoneW(z,cc);
         h+=tn(4,`Зона ${esc(z.letter)} <span class="wh">${esc(z.surf==="wall"?"стена":"кровля")}</span>`,{sw:zoneColor(z.letter),sm:w==null?"":fmt(w)+" кПа",sel:S.selZone===z.id,attr:`data-zid="${z.id}"`}); }); }catch(_){} } });
   try{ const A=snowAll(); h+=tn(2,"Снег",{ex:"▾",sw:"#7cc4d8",sm:`${A.schemes.length} схем · sk ${fmt(A.sk)}`,sel:k==="snow",attr:`data-act="cadTab" data-v="snow"`});
-    if(S.mode==="snow") A.schemes.forEach((x,i)=>h+=tn(3,`${esc(x.tag)} · ${esc(x.short||x.name)}`,{sm:fmt(x.smax)+" кПа",sel:(S.snowSc|0)===i,attr:`data-act="snowSc" data-v="${i}"`,title:x.name})); }catch(_){}
+    if(S.mode==="snow") A.schemes.forEach((x,i)=>h+=tn(3,`${esc(x.tag)} · ${esc(x.short||x.name)}${snowAv(x)?' <span class="pill av">авар.</span>':""}`,{sm:fmt(x.smax)+" кПа",sel:(S.snowSc|0)===i,attr:`data-act="snowSc" data-v="${i}"`,title:(snowAv(x)?"Аварийная (особая) ситуация: ":"")+x.name})); }catch(_){}
   h+=tn(2,"Нагрузки на элементы",{sw:"#e8951c",sm:R.elems.length?`${new Set(R.elems.map(e=>e.id)).size} эл.`:"",sel:k==="res",attr:`data-act="cadTab" data-v="res"`});
   h+=tn(2,"Выгрузки",{sw:"#c26b0a",sm:"Excel, DXF",sel:k==="out",attr:`data-act="cadTab" data-v="out"`});
   return h; }
@@ -221,7 +222,7 @@ function viewports(){
 function vpGrid(){ const snow=S.mode==="snow", c=snow?null:curCase(), groups=c?computeCase(c):null, L=vpList();
   let leg=""; try{ if(c) leg=(S.cmode||"zone")==="w"?wLegendHtml(c):zoneLegendHtml(groups.flatMap(G=>G.zones.map(z=>z.letter))); }catch(_){}
   const act=L.some(x=>x[0]===S.vpAct)?S.vpAct:"3d", mx=S.vpMax&&L.some(x=>x[0]===S.vpMax)?S.vpMax:null;
-  const right=k=>{ if(snow){ const sc=curSnow(); return k==="3d"?`s = ${fmt(sc.smin)}…${fmt(sc.smax)} кПа`:k==="plan"?esc(sc.tag):""; }
+  const right=k=>{ if(snow){ const sc=curSnow(); return k==="3d"?`${snowAv(sc)?'<span class="pill av">аварийная</span> ':""}s = ${fmt(sc.smin)}…${fmt(sc.smax)} кПа`:k==="plan"?esc(sc.tag)+(snowAv(sc)?" · аварийная":""):""; }
     if(!c) return ""; const I=wInfo(c), cb=I.R.combos.find(x=>x.tag===I.tag&&x.col===I.col); return k==="3d"?`${caseTag(c)} · ${SIDE_ARROW[c.dir]} ось ${esc(String(wallLabel(allBlocks(),c.dir)))}`:k==="plan"&&cb?`комб. ${cb.n}`:""; };
   const pane=([k,t])=>{ if(mx&&k!==mx) return ""; let body; try{ body=vpBody(k,c,groups); }catch(e){ console.error(e); body=`<div class="msg err" style="margin:12px">Вид не построен: ${esc(e.message)}</div>`; }
     return `<section class="vp ${k===act?"act":""}" data-vp="${k}"><header class="vh" data-act="cadVp" data-v="${k}"><b>${t}</b><span>${right(k)}</span><button class="vb" data-act="cadMax" data-v="${mx?"":k}" title="${mx?"Четыре вида":"Развернуть"}">${mx?"⧉":"⤢"}</button></header>
@@ -345,9 +346,9 @@ function tables(){ if(S.tblOn===false&&!S.tblFull) return "";
   if(S.view==="help"||S.view==="method"||IMP) return "";
   if(S.mode==="posts"){ const tt=S.tt==="oall"?"oall":"ocalc"; const p=objOf();
     return `<div class="tbl2 ${S.tblFull?"full":""}"><div class="ttabs">${[["ocalc","Расчёт · "+esc(p.name)],["oall","Все сооружения ("+postsSt().length+")"]].map(([k,t])=>`<button class="${k===tt?"on":""}" data-act="cadTT" data-v="${k}">${t}</button>`).join("")}<span class="rsp"></span><button class="tb" data-act="cadTblFull" title="${S.tblFull?"Свернуть":"Развернуть"} таблицы">${S.tblFull?"▾":"▴"}</button><button class="tb" data-act="cadTbl" title="Скрыть таблицы">✕</button></div><div class="tbody">${tt==="oall"?objSummary():objCalcHtml()}</div></div>`; }
-  const snow=S.mode==="snow", tt=snow?(S.tt==="chk"?"chk":"snow"):(S.tt==="loads"||S.tt==="chk"?S.tt:"zones");
-  const tabs=snow?[["snow","Нагрузки от снега"],["chk","Проверки"]]:[["zones","Зоны и давления "+(curCase()?caseTag(curCase()):"")],["loads","Комбинации и элементы"],["chk","Проверки"]];
-  let body=""; try{ body=tt==="zones"?zonesTable():tt==="loads"?viewLoads():tt==="snow"?viewSnowLoads():checksTable(); }catch(e){ console.error(e); body=`<div class="msg err">${esc(e.message)}</div>`; }
+  const snow=S.mode==="snow", tt=snow?(S.tt==="chk"?"chk":"snow"):(["loads","chk","opt"].includes(S.tt)?S.tt:"zones");
+  const tabs=snow?[["snow","Нагрузки от снега"],["chk","Проверки"]]:[["zones","Зоны и давления "+(curCase()?caseTag(curCase()):"")],["loads","Комбинации и элементы"],["opt","Набор для ЛИРА"],["chk","Проверки"]];
+  let body=""; try{ body=tt==="zones"?zonesTable():tt==="loads"?viewLoads():tt==="opt"?`<div class="tpost" style="padding:6px 10px;max-width:900px">${optPanel()}</div>`:tt==="snow"?viewSnowLoads():checksTable(); }catch(e){ console.error(e); body=`<div class="msg err">${esc(e.message)}</div>`; }
   const ic=issueCount();
   return `<div class="tbl2 ${S.tblFull?"full":""}"><div class="ttabs">${tabs.map(([k,t])=>`<button class="${k===tt?"on":""}" data-act="cadTT" data-v="${k}">${t}${k==="chk"&&(ic.e||ic.w)?` <span class="cnt ${ic.e?"e":""}">${ic.e||ic.w}</span>`:""}</button>`).join("")}<span class="rsp"></span><button class="tb" data-act="cadTblFull" title="${S.tblFull?"Свернуть":"Развернуть"} таблицы">${S.tblFull?"▾":"▴"}</button><button class="tb" data-act="cadTbl" title="Скрыть таблицы">✕</button></div><div class="tbody">${body}</div></div>`; }
 
@@ -392,8 +393,9 @@ function journal(){ const L=[], t=new Date(), hm=`${String(t.getHours()).padStar
   return L.join(""); }
 function statusBar(){ const t=objType(); let s=`<span>Объект: <b>${esc(t.n)}</b></span><span>Нормы: СП РК EN 1991-1-4/1-3 + НП РК</span>`;
   try{ if(S.mode!=="posts"){ const K=siteConsts(), B=allBlocks(), h=Math.max(...B.map(b=>b.ridge)); s+=`<span>qp(${fmt(h,1)}) = ${fmt(qpAt(K,h),2)} кПа</span>`;
-      if(S.mode==="snow"){ const sc=curSnow(); s+=`<span>${esc(sc.tag)}: s ≤ ${fmt(sc.smax)} кПа</span>`; } else { const c=curCase(); if(c) s+=`<span>${caseTag(c)} · ${SIDE_ARROW[c.dir]} ось ${esc(String(wallLabel(B,c.dir)))}</span>`; } } }catch(_){}
+      if(S.mode==="snow"){ const sc=curSnow(); s+=`<span>${esc(sc.tag)}: s ≤ ${fmt(sc.smax)} кПа${snowAv(sc)?" · <b>аварийное загружение</b>":""}</span>`; } else { const c=curCase(); if(c) s+=`<span>${caseTag(c)} · ${SIDE_ARROW[c.dir]} ось ${esc(String(wallLabel(B,c.dir)))}</span>`; } } }catch(_){}
   const k=stateKey(), chk=S.check&&S.check.key===k?S.check:null; if(chk) s+=`<span>${chk.ok?"совпадает с Excel ✓":"расхождение с Excel: "+chk.bad}</span>`;
+  try{ if(S.mode!=="posts"&&S.opt&&S.opt.on){ const A=optAnalyze(); s+=`<span>В ЛИРА: <b>${A.keep.length} из ${A.n}</b> загружений ветра</span>`; } }catch(_){}
   if(S.exportKey) s+=`<span>Excel: ${S.exportKey===k?"актуален":"<b>устарел</b>"}</span>`;
   try{ const ic=issueCount(); if(ic.e) s+=`<span><b>ошибок в данных: ${ic.e}</b></span>`; else if(ic.w) s+=`<span>предупреждений: ${ic.w}</span>`; }catch(_){}
   return s+`<span class="rsp"></span><span>ед.: кН, м, кПа</span>`; }
@@ -401,7 +403,9 @@ function statusBar(){ const t=objType(); let s=`<span>Объект: <b>${esc(t.n
 // ---------- диалог «Новый объект» ----------
 function ribbonMenu(){ if(!CAD.menu||!CAD.mrect) return ""; const r=CAD.mrect; let items="";
   if(CAD.menu==="dirs"){ const B=allBlocks(); items=["N","S","W","E"].map(d=>{ const on=S.cases.some(c=>c.dir===d); return `<button class="mi" data-act="toggleDir" data-v="${d}"><i>${on?"✓":""}</i>Ветер на ось ${esc(String(wallLabel(B,d)))} ${SIDE_ARROW[d]}</button>`; }).join(""); }
-  if(CAD.menu==="snowsc"){ const A=snowAll(); items=A.schemes.map((x,i)=>`<button class="mi ${(S.snowSc|0)===i?"on":""}" data-act="snowSc" data-v="${i}" title="${esc(x.name)}"><i>${(S.snowSc|0)===i?"●":""}</i><b>${esc(x.tag)}</b> ${esc(x.short||x.name)}<small>${fmt(x.smax)} кПа</small></button>`).join(""); }
+  if(CAD.menu==="snowsc"){ const A=snowAll(), it=(x,i)=>`<button class="mi ${(S.snowSc|0)===i?"on":""} ${snowAv(x)?"av":""}" data-act="snowSc" data-v="${i}" title="${esc(x.name)}"><i>${(S.snowSc|0)===i?"●":""}</i><b>${esc(x.tag)}</b> ${esc(x.short||x.name)}${snowAv(x)?' <span class="pill av">аварийная</span>':""}<small>${fmt(x.smax)} кПа</small></button>`;
+    const L=A.schemes.map((x,i)=>[x,i]), base=L.filter(([x])=>!snowAv(x)), av=L.filter(([x])=>snowAv(x));
+    items=`<div class="mh">Основные (постоянная / переходная ситуация)</div>`+base.map(([x,i])=>it(x,i)).join("")+(av.length?`<div class="mh av">Аварийные (особая ситуация, EN 1990 ф. 6.11b, γ = 1)</div>`+av.map(([x,i])=>it(x,i)).join(""):""); }
   return `<div class="mshade" data-act="cadMenuX"></div><div class="rmenu" style="left:${Math.round(r.left)}px;top:${Math.round(r.bottom+2)}px">${items}</div>`; }
 function dialog(){ if(!CAD.dlg) return "";
   const cur=objType().k, sel=CAD.dlgK||cur, t=TY[sel], sub=CAD.dlgSub||t.sub;
@@ -493,6 +497,7 @@ document.addEventListener("click",e=>{ if(!isCad()) return;
   if(a==="cadRd"){ S.rdOn=S.rdOn===false; return done(); }
   if(a==="cadNrAll"){ S.nrAll=!S.nrAll; return done(); }
   if(a==="cadCase"){ if(S.mode==="snow"){ goSec("wind"); S.rtab="wind"; } S.curCase=b.dataset.id; S.selZone=null; S.selEl=null; return done(); }
+  if(a==="cadOpt"){ optSt().on=!optSt().on; return done(); }
   if(a==="cadDirs"){ S.rtab="wind"; goSec("wind"); S.pop=true; return done(); }
   if(a==="cadTheme"){ const r=document.documentElement, cur=r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"); r.dataset.theme=cur==="dark"?"light":"dark"; try{ localStorage.setItem("windzones.theme",r.dataset.theme); }catch(_){} return done(); }
   if(a==="cadClassic"){ S.ui="classic"; CAD.dlg=false; e.stopImmediatePropagation(); e.preventDefault(); document.body.classList.remove("cad"); render(); toast("Прежний интерфейс. Вернуть новый — кнопка «Новый интерфейс» вверху."); return; }
@@ -536,7 +541,12 @@ body.cad #app{height:100vh}
 .mshade{position:fixed;inset:0;z-index:40}
 .rmenu{position:fixed;z-index:41;min-width:240px;max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);box-shadow:0 10px 30px rgb(0 0 0/.2);padding:4px 0}
 .rmenu .mi{display:flex;align-items:baseline;gap:6px;width:100%;border:0;background:none;text-align:left;padding:5px 12px;font:12.5px var(--f-body);color:var(--ink);cursor:pointer}
-.rmenu .mi:hover{background:var(--soft)}.rmenu .mi.on{background:var(--accent-soft)}
+.rmenu .mi:hover{background:var(--soft)}
+.rmenu .mh{padding:6px 12px 3px;font-size:11px;font-weight:600;color:var(--muted);border-top:1px solid var(--line)}
+.rmenu .mh:first-child{border-top:0}
+.rmenu .mh.av{color:#c0392b}
+.rmenu .mi.av b{color:#c0392b}
+.tn .pill.av{font-size:9.5px;padding:0 4px;margin-left:4px}.rmenu .mi.on{background:var(--accent-soft)}
 .rmenu .mi i{width:12px;font-style:normal;color:var(--accent)}.rmenu .mi small{margin-left:auto;padding-left:12px;color:var(--faint);font-family:var(--f-mono)}
 .pg .flash{animation:cadflash 1.6s ease-out}
 @keyframes cadflash{0%,40%{box-shadow:0 0 0 3px #f5a524;border-radius:4px}100%{box-shadow:0 0 0 0 transparent}}

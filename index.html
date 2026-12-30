@@ -139,6 +139,8 @@ tr.muted td{color:var(--faint)}
 .pill{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .pill.ok{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
 .pill.rv{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn)}
+.pill.av{border-color:#c0392b;background:#c0392b;color:#fff;font-weight:600}
+tr.avr td{background:color-mix(in srgb,#c0392b 7%,var(--panel))}
 .pill.ac{border-color:var(--info-line);background:var(--info-bg);color:var(--accent)}
 /* переключатели */
 .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;flex:none}
@@ -1814,7 +1816,7 @@ function fq(v){ return v==null?"—":fmt(v); }
 function qtxt(v,roof,mixed){ if(v==null||!isFinite(v)) return "—"; if(Math.abs(v)<0.005) return "0"+(mixed?" *":"");
   return fmt(Math.abs(v))+" "+(roof?(v>0?"прижим":"отрыв"):(v>0?"на здание":"от здания"))+(mixed?" *":""); }
 function buildDxf(){
-  let R=calcAll(); const pre=false;
+  let R=calcAll(); if(typeof optCombos==="function") R={...R,combos:optCombos(R)}; const pre=false;
   if(pre){ let n=0; R={combos:[],zones:[],elems:[]};
     allModels().forEach(M=>{ M.combos.forEach(col=>{n++; const k=col>>1,cp=col%2; R.combos.push({n,tag:M.tag,col,sc:COMB_SC[k],cpi:cp?"cpi−":"cpi+",desc:`Комбинация ${n}. ${caseName(M.c)}; cpi ${cp?"−":"+"}; кровля ${COMB_SC[k]} — схема зон (нагрузки ещё не рассчитаны в Excel)`});});
       M.zrows.forEach(z=>R.zones.push({tag:M.tag,code:z.code,surf:z.surf,letter:z.letter,ze:z.ze,qp:null,cpe1:z.c1,cpe2:z.c2,k:null,qpzi:null,w:Array(8).fill(null)})); }); }
@@ -2538,7 +2540,7 @@ function siteIssues(){ const st=S.site||{}, zr=ZONES_RK.find(z=>z[0]===st.zone)|
   return zr[1]===0&&!(+String(st.vb0man??"").replace(",",".")>0)?[[1,"Площадка: не задана основная базовая скорость ветра vb,0 («"+(st.vb0man??"")+"») — при ручном вводе района укажите vb,0 > 0, м/с. Без неё нагрузки нулевые."]]:[]; }
 
 // ---- история правок (Ctrl+Z / Ctrl+Y)
-const DATA_KEYS=["otype","title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","dome","src"];
+const DATA_KEYS=["opt","otype","title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","dome","src"];
 const HIST={u:[],r:[],last:null};
 function dataSnap(){ const o={}; DATA_KEYS.forEach(k=>o[k]=S[k]); return JSON.stringify(o); }
 function track(){ snowSt(); /* снег по умолчанию — до снимка, иначе первый вход в «Снег» даёт пустой шаг отмены */ const d=dataSnap(); if(HIST.last!=null&&d!==HIST.last){ projSave(); HIST.u.push([HIST.last,HIST.pid]); if(HIST.u.length>150) HIST.u.shift(); HIST.r=[]; } HIST.last=d; HIST.pid=S.pid; }
@@ -2607,13 +2609,14 @@ function viewSide(){ const k=secOf(); if(k==="help"||k==="method"||!S.pop) retur
 function sideOut(){ const k=stateKey(), ic=issueCount(), xl=S.exportKey?(S.exportKey===k?"актуален":"устарел — данные менялись после выгрузки"):"ещё не выгружался", chk=S.check&&S.check.key===k?S.check:null;
   const card=(icon,t,txt,btns)=>`<div class="ocard"><h4>${IC(icon)}${t}</h4><div class="fhint">${txt}</div><div class="row">${btns}</div></div>`;
   return `<div class="sec" style="display:grid;gap:10px">${ic.e?`<div class="msg err">Ошибок в данных: ${ic.e} — выгрузка заблокирована. Исправьте на шагах «Здание» и «Площадка».</div>`:""}
-   ${card("draw","DXF ветра для ЛИРА-САПР","Схемы зон и нагрузки на колонны и прогоны по всем комбинациям ("+calcAll().combos.length+").",`<button class="b p" data-act="dxfOut" data-m="wind">${IC("download")}Скачать DXF ветра</button>`)}
+   ${card("draw","DXF ветра для ЛИРА-САПР",(S.opt&&S.opt.on&&typeof optAnalyze==="function"?"Схемы зон и нагрузки на колонны и прогоны — сокращённый набор: "+optAnalyze().keep.length+" из "+calcAll().combos.length+" комбинаций (см. «Оптимизация загружений» ниже).":"Схемы зон и нагрузки на колонны и прогоны по всем комбинациям ("+calcAll().combos.length+")."),`<button class="b p" data-act="dxfOut" data-m="wind">${IC("download")}Скачать DXF ветра</button>`)}
    ${card("ac_unit","DXF снега","План кровли на каждую схему снега ("+snowAll().schemes.length+"): s по участкам, q на прогонах.",`<button class="b" data-act="dxfOut" data-m="snow">${IC("download")}Скачать DXF снега</button>`)}
    ${Array.isArray(S.posts)&&S.posts.length?card("draw","DXF сооружений","Эпюры q на стойки, зоны навесов и стен, силы на щиты, сферы, флаги и мосты ("+postsSt().length+" шт.).",`<button class="b" data-act="dxfOut" data-m="posts">${IC("download")}Скачать DXF сооружений</button>`):""}
    ${card("table_view","Расчёт Excel","Вся арифметика — формулами: ветер, снег, трение, стойки, навесы, сооружения и мосты, cs·cd. Excel: "+xl+".",`<button class="b" data-act="dlBook">${IC("download")}Скачать Excel</button><button class="b" data-act="pickRes">${IC("fact_check")}Сверить с пересчитанным…</button>`)}
    ${chk?`<div class="msg ${chk.ok?"ok":"warn"}">${chk.ok?"Пересчитанный Excel совпадает с программой.":"Расхождение с Excel: "+chk.bad}</div>`:""}
    ${card("fact_check","Сверка с ЛИРА-САПР","Текстовый файл модели (.txt): нагрузки сверяются по элементам; при расхождениях — где и предложение переписать.",`<button class="b" data-act="liraIn">${IC("upload_file")}Открыть .txt…</button>${LIRA?`<button class="b" data-act="view" data-v="lira">${IC("table_view")}Результат сверки</button>`:""}`)}
    ${card("folder","Проект","Сохранение и открытие проекта целиком (.json). Ctrl+S — сохранить.",`<button class="b" data-act="saveJson">${IC("download")}Сохранить в файл</button><button class="b" data-act="openJson">${IC("folder_open")}Открыть…</button>`)}
+   ${S.mode!=="posts"&&typeof optPanel==="function"?`<div class="ocard">${optPanel()}</div>`:""}
    <div class="fhint">Справа — таблица нагрузок по комбинациям. Файлы можно перетащить в окно: .dxf — план, .json — проект, .xlsx — сверка с Excel, .txt — сверка с ЛИРА-САПР.</div></div>`; }
 
 function sideBuilding(){
@@ -2788,7 +2791,7 @@ function snowGuardF(){ const A=snowAll(); return allBlocks().filter(b=>(b.roof==
 // коэффициенты сочетаний ψ для снега по высоте площадки (НП.2.5.1)
 function snowPsi(){ const T=NORMS.rows("s.NP.psi"), h=nv(snowSt().alt); return (h>1000?T[0]:T[1]); }
 function sideSnow(){ const A=snowAll(), sc=curSnow();
-  const list=A.schemes.map((x,i)=>`<button class="bitem ${x===sc?"on":""}" data-act="snowSc" data-v="${i}"><span class="n">${esc(x.tag)} · ${esc(x.short)}</span><span>${x.acc||x.ad?'<span class="pill rv">особая</span>':""}</span><span class="d">s до ${fmt(x.smax)} кПа · q до ${fmt(x.qmax)} кН/м</span></button>`).join("");
+  const list=A.schemes.map((x,i)=>`<button class="bitem ${x===sc?"on":""}" data-act="snowSc" data-v="${i}"><span class="n">${esc(x.tag)} · ${esc(x.short)}</span><span>${x.acc||x.ad?'<span class="pill av">аварийная</span>':""}</span><span class="d">s до ${fmt(x.smax)} кПа · q до ${fmt(x.qmax)} кН/м</span></button>`).join("");
   return `<div class="sec"><h3>Схемы снега (${A.schemes.length})</h3><div class="blist">${list}</div><div class="fhint">sk = ${fmt(A.sk)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)} — район и местность на шаге «Площадка».</div></div>
    <details class="box more"><summary>Коэффициенты сочетаний ψ<span class="sv">ψ0 = ${fmt(snowPsi()[1],2)}</span></summary><div class="fields">${inp("Отметка площадки над уровнем моря, м","snow.alt",snowSt().alt??500,{num:true,full:true})}</div>
     <div class="fhint">НП.2.5.1: ${esc(snowPsi()[0])} → ψ0 = ${fmt(snowPsi()[1],2)}, ψ1 = ${fmt(snowPsi()[2],2)}, ψ2 = ${fmt(snowPsi()[3],2)} — для сочетаний в ЛИРА-САПР.</div></details>
@@ -2906,7 +2909,7 @@ function viewLoads(){
   const isC=e=>e.type==="Колонна", mx=a=>a.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);
   const allC=[],allP=[]; R.combos.forEach(x=>(byTag[x.tag]||[]).forEach(e=>(isC(e)?allC:allP).push(e.q[x.col])));
   const rng=(m,roof)=>isFinite(m[0])?`${qtxt(m[0],roof)} … ${qtxt(m[1],roof)}`:"—";
-  const rows=R.combos.map(x=>{ const es=byTag[x.tag]||[]; return `<tr class="click ${x.n===S.rcomb?"sel":""}" data-act="pickRC" data-v="${x.n}"><td class="mono"><b>${x.n}</b></td><td>${esc(x.tag)} · ${esc(x.name)}</td><td class="mono">${x.sc}</td><td class="mono">${x.cpi}</td><td class="num">${rng(extQ(es.filter(isC),x.col),false)}</td><td class="num">${rng(extQ(es.filter(e=>!isC(e)),x.col),true)}</td></tr>`; }).join("");
+  const OK=S.opt&&S.opt.on&&typeof optAnalyze==="function"?optAnalyze().keepSet:null; const rows=R.combos.map((x,xi)=>{ const es=byTag[x.tag]||[]; const off=OK&&!OK.has(xi); return `<tr class="click ${x.n===S.rcomb?"sel":""} ${off?"muted":""}" data-act="pickRC" data-v="${x.n}" title="${off?"Не выгружается в сокращённом наборе для ЛИРА":""}"><td class="mono"><b>${x.n}</b></td><td>${esc(x.tag)} · ${esc(x.name)}${off?' <span class="pill">не в ЛИРА</span>':""}</td><td class="mono">${x.sc}</td><td class="mono">${x.cpi}</td><td class="num">${rng(extQ(es.filter(isC),x.col),false)}</td><td class="num">${rng(extQ(es.filter(e=>!isC(e)),x.col),true)}</td></tr>`; }).join("");
   const lf=S.lf||"C", es=(byTag[cb.tag]||[]).filter(e=>lf==="C"?isC(e):!isC(e)), cap=800;
   const erows=es.slice(0,cap).map(e=>`<tr class="click ${S.selEl===elKey(e.id)?"sel":""}" data-act="showEl" data-k="${elKey(e.id)}" title="Показать на плане"><td>${esc(e.el)}</td><td>${esc(String(e.surf).replace("Стена по оси ","ось ").replace("Кровля: ",""))}</td><td class="mono">${esc(e.span||fmt(e.from)+"…"+fmt(e.to))}</td><td class="num">${fmt(e.B)}</td><td class="num"><b>${qtxt(e.q[cb.col],!isC(e),e.mix[cb.col])}</b></td></tr>`).join("");
   return `
@@ -3820,6 +3823,8 @@ function snowAll(){ const key=stateKey()+JSON.stringify(S.snow||null); if(SNOWC.
 function curSnow(){ const A=snowAll(); if(!A.schemes[S.snowSc|0]) S.snowSc=0; return A.schemes[S.snowSc|0]; }
 function snowColor(s){ const sc=SNOWC.val&&(SNOWC.val.schemes[S.snowSc|0]||SNOWC.val.schemes[0]), lo=sc?sc.smin:0, hi=sc?sc.smax:1, t=hi-lo<0.005?0.45:Math.max(0,Math.min(1,(s-lo)/(hi-lo))); return `hsl(${205-25*t} ${55+30*t}% ${93-45*t}%)`; }
 // ---- план: заливка кровли по s (полосы с одинаковым значением объединяются), прогоны, подписи
+const snowAv=sc=>!!(sc&&(sc.ad||sc.acc)); // аварийная (особая) расчётная ситуация: чрезвычайный снегопад (ф. 5.2) или чрезвычайный нанос (прил. В)
+const snowAvTxt=sc=>sc.acc?"аварийная · прил. В, ф. 5.3":sc.ad?"аварийная · ф. 5.2, sAd":"основная";
 const snowBaseS=(sc,A)=>(sc.acc?1:A.Ce*A.Ct)*(sc.ad?A.sAd:sc.acc?A.sk50:A.sk); // s при μ = 1 для схемы (основная, sAd, прил. В)
 function snowPlanSVG(){ const sc=curSnow(), A=snowAll(), B=allBlocks(); let base=planSVG(null); base=base.replace(/<text[^>]*fill="var\(--muted\)">[^<]*<\/text>/g,"");
   const g=geomOf(B), M0=Math.max(g.x1-g.x0,g.y1-g.y0), fs=M0*0.021; let ov="";
@@ -3886,10 +3891,10 @@ function snowOver(){ const A=snowAll(), P63=NORMS.val("s.6.3"), g=P63.gamma; con
 function snowOverHTML(){ const R=snowOver();
   return `<div class="row"><b>Свес снега на краях кровли — п. 6.3, ф. 6.4</b></div><div class="tbl"><table><thead><tr><th>Корпус</th><th>Где</th><th class="num">s, кПа</th><th class="num">d = s/γ, м</th><th class="num">k = 3/d ≤ dγ</th><th class="num">se, кН/м</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.b.name)}</td><td>${r.edges.length?esc(r.edges.join("; ")):"парапет — свеса нет"}</td><td class="num">${fmt(r.s)}</td><td class="num">${fmt(r.d,3)}</td><td class="num">${fmt(r.k,3)}</td><td class="num"><b>${r.edges.length?fmt(r.se,3):"—"}</b></td></tr>`).join("")}</tbody></table></div><div class="hint">se — погонная нагрузка на край свеса (консоль кровли за стеной), действует дополнительно к снегу на этой части кровли. γ = 3 кН/м³.</div>`; }
 function viewSnowLoads(){ const A=snowAll(), sc=curSnow();
-  const rows=A.schemes.map((x,i)=>`<tr class="click ${x===sc?"sel":""}" data-act="snowSc" data-v="${i}"><td class="mono"><b>${esc(x.tag)}</b></td><td>${esc(x.name)}</td><td class="num">${fmt(x.smax)}</td><td class="num">${fmt(x.qmax)}</td></tr>`).join("");
+  const rows=A.schemes.map((x,i)=>`<tr class="click ${x===sc?"sel":""} ${snowAv(x)?"avr":""}" data-act="snowSc" data-v="${i}"><td class="mono"><b>${esc(x.tag)}</b></td><td>${snowAv(x)?'<span class="pill av">аварийная</span> ':""}${esc(x.name)}</td><td class="num">${fmt(x.smax)}</td><td class="num">${fmt(x.qmax)}</td></tr>`).join("");
   const er=sc.q.map(({o,s,q,var:vr})=>`<tr class="click ${S.selEl===o.key?"sel":""}" data-act="showEl" data-k="${o.key}"><td>${esc(o.e.el)}</td><td>${esc(String(o.e.surf).replace("Кровля: ",""))}</td><td class="mono">${esc(o.e.span||"")}</td><td class="num">${fmt(o.Bp,3)}</td><td class="num">${fmt(s)}${vr?"*":""}</td><td class="num"><b>${fmt(q)}</b></td></tr>`).join("");
   return `<div class="kv"><div><b>${fmt(A.sk)}</b><span>sk, кПа (${esc(snowSt().region)})</span></div><div><b>${fmt(Math.max(...A.schemes.map(x=>x.smax)))}</b><span>s макс., кПа</span></div><div><b>${fmt(Math.max(...A.schemes.map(x=>x.qmax)))}</b><span>прогоны/ригели, max q, кН/м</span></div><div><b>${A.schemes.length}</b><span>схем снега</span></div></div>
-   <div class="tbl"><table><thead><tr><th>Схема</th><th>Описание</th><th class="num">s макс., кПа</th><th class="num">Прогоны/ригели max q, кН/м</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <div class="tbl"><table><thead><tr><th>Схема</th><th>Описание (аварийные — особая ситуация, EN 1990 ф. 6.11b, γ = 1)</th><th class="num">s макс., кПа</th><th class="num">Прогоны/ригели max q, кН/м</th></tr></thead><tbody>${rows}</tbody></table></div>
    ${snowSt().over==="yes"?snowOverHTML():""}
    <div class="row"><b>${esc(sc.tag)} — ${esc(sc.name)}</b></div>${sc.ad?`<div class="hint">Особое (аварийное) воздействие — чрезвычайный снегопад (НП.2.2.1, карта 5): s = μ·Ce·Ct·sAd (ф. 5.2), sAd = ${fmt(snowSAd(),2)} кПа. В сочетания — как аварийное, γ = 1.</div>`:""}${sc.acc?`<div class="hint">Особое (аварийное) воздействие — НП.2.2.2, Прил. В: s = μ·sk без Ce и Ct (ф. 5.3); вне наноса снега на кровле нет (В.1(2)). В сочетания — как аварийное.</div>`:""}
    <div class="tbl scroll"><table><thead><tr><th>Элемент</th><th>Кровля</th><th>Пролёт</th><th class="num">b в плане, м</th><th class="num">s, кПа</th><th class="num">q, кН/м</th></tr></thead><tbody>${er}</tbody></table></div>
@@ -3932,7 +3937,7 @@ function buildPostsDxf(){ const P=postsSt(), D=DxfW(), M=1000, gap=5000, TH=500;
 function buildSnowDxf(){ const A=snowAll(), B=allBlocks(), g=geomOf(B), D=DxfW(), M=1000; let ext=[Infinity,Infinity,-Infinity,-Infinity]; const X=(x,y)=>{ext[0]=Math.min(ext[0],x);ext[1]=Math.min(ext[1],y);ext[2]=Math.max(ext[2],x);ext[3]=Math.max(ext[3],y);};
   const W=(g.x1-g.x0)*M, H=(g.y1-g.y0)*M, gap=40000;
   A.schemes.forEach((sc,si)=>{ const OX=(si%2)*(W+gap+60000), OY=-Math.floor(si/2)*(H+gap+30000); const P=(x,y)=>[OX+(x-g.x0)*M,OY-(y-g.y0)*M];
-    D.text("TITLE",OX,OY+9000,1600,`${sc.tag}. Снег: ${sc.name}`); D.text("TITLE",OX,OY+6500,900,(sc.acc?`s = μ·sk (особая ситуация, прил. В, ф. 5.3); sk = ${fmt(A.sk50)} кПа`:sc.ad?`s = μ·Ce·Ct·sAd (ф. 5.2, чрезвычайный снегопад); sAd = ${fmt(A.sAd)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`:`s = μ·Ce·Ct·sk; sk = ${fmt(A.sk)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`)+" (СП РК EN 1991-1-3, НП РК). q на прогонах — кН/м, вниз.");
+    D.text("TITLE",OX,OY+9000,1600,`${sc.tag}. Снег${snowAv(sc)?" — АВАРИЙНОЕ ЗАГРУЖЕНИЕ":""}: ${sc.name}`); D.text("TITLE",OX,OY+6500,900,(sc.acc?`s = μ·sk (особая ситуация, прил. В, ф. 5.3); sk = ${fmt(A.sk50)} кПа`:sc.ad?`s = μ·Ce·Ct·sAd (ф. 5.2, чрезвычайный снегопад); sAd = ${fmt(A.sAd)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`:`s = μ·Ce·Ct·sk; sk = ${fmt(A.sk)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`)+" (СП РК EN 1991-1-3, НП РК). q на прогонах — кН/м, вниз.");
     const O=DxfOcc();
     // оси — один раз на лист, марки над планом и слева от него (как в DXF ветра), а не внутри соседних корпусов
     const [gx0,gy0]=P(g.x0,g.y0), [gx1,gy1]=P(g.x1,g.y1), seenX=new Set(), seenY=new Set();
@@ -4177,7 +4182,7 @@ function snowSheet(names,Q){ const A=snowAll(); if(!A.schemes.length) return nul
   row([]); row([cT("Нагрузки на прогоны / ригели",XS.head)]);
   row([cT("Схема",XS.head),cT("Элемент",XS.head),cT("Кровля",XS.head),cT("Пролёт",XS.head),cT("b в плане, м",XS.head),cT("μ (среднее по полосе)",XS.head),cT("s, кПа",XS.head),cT("q, кН/м",XS.head)]);
   A.schemes.forEach(sc=>{ const k=sc.acc?1:(+sn.Ce||1)*(+sn.Ct||1), base=sc.ad?A.sAd:sc.acc?A.sk50:A.sk; sc.q.forEach(({o,s})=>{ const r=R.length+1;
-    row([cT(sc.tag+" "+sc.short),cT(o.e.el),cT(String(o.e.surf).replace("Кровля: ","")),cT(o.e.span||""),cN(o.Bp,XS.num3),cN(s/(k*base),XS.num3),cF(sc.acc?`F${r}*snow_sk0`:`F${r}*snow_Ce*snow_Ct*${sc.ad?"snow_sAd":"snow_sk"}`,XS.num3),cF(`G${r}*E${r}`,XS.num3)]); }); });
+    row([cT(sc.tag+" "+sc.short+(snowAv(sc)?" — АВАРИЙНАЯ":"")),cT(o.e.el),cT(String(o.e.surf).replace("Кровля: ","")),cT(o.e.span||""),cN(o.Bp,XS.num3),cN(s/(k*base),XS.num3),cF(sc.acc?`F${r}*snow_sk0`:`F${r}*snow_Ce*snow_Ct*${sc.ad?"snow_sAd":"snow_sk"}`,XS.num3),cF(`G${r}*E${r}`,XS.num3)]); }); });
   if(sn.over==="yes"){ row([]); row([cT("Свес снега (п. 6.3, ф. 6.4), γ = "+NORMS.val("s.6.3").gamma+" кН/м³",XS.head),cT("s, кПа",XS.head),cT("d = s/γ, м",XS.head),cT("k = min(3/d; dγ)",XS.head),cT("se, кН/м",XS.head)]);
     snowOver().forEach(o=>{ if(!o.edges.length) return; const r=R.length+1; row([cT(o.b.name+": "+o.edges.join("; ")),cN(o.s,XS.num3),cF(`B${r}/${NORMS.val("s.6.3").gamma}`,XS.num3),cF(`MIN(${NORMS.val("s.6.3").k}/C${r},${NORMS.val("s.6.3").gamma}*C${r})`,XS.num3),cF(`D${r}*B${r}^2/${NORMS.val("s.6.3").gamma}`,XS.num3)]); }); }
   return {name:sh,rows:R,widths:[34,12,14,12,14,14,12,12,10,12],freeze:3}; }
@@ -4552,6 +4557,7 @@ try{ render(); }catch(err){ // сохранённый проект не откр
   console.error(err); keepBak(); S=exampleState(); MEMO={key:null}; CALC={key:null,val:null}; SNOWC={key:null}; HIST.u=[]; HIST.r=[]; HIST.last=null; PREV=null; render();
   toast("Сохранённый проект не открылся (данные повреждены) — открыт пример. Копия прежних данных: "+KEY+".bak",true); }
 </script>
+<script src="opt.js"></script>
 <script src="cad.js"></script>
 </body>
 </html>
