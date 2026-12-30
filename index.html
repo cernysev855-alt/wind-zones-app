@@ -2796,7 +2796,7 @@ function sideSnow(){ const A=snowAll(), sc=curSnow();
    <details class="box more"><summary>Что учитывать<span class="sv">особые схемы, снегозадержатели, свес</span></summary><div class="fields">
     ${sel("Чрезвычайный снегопад sAd (карта 5 НП, НП.2.6.1)","snow.adReg",snowSt().adReg,SNOW_AD.map(([n,v])=>[n,n+(v?" — "+String(v).replace(".",",")+" кПа":" — sAd вручную")]),{full:true})}
     ${SNOW_AD.find(r=>r[0]===snowSt().adReg&&!r[1])?inp("sAd вручную, кПа","snow.adMan",snowSt().adMan,{num:true,full:true,err:snowSAd()>0?"":"sAd не задано — особые схемы sAd не строятся"}):""}
-    ${sel("Схемы с sAd (особое воздействие, γ = 1)","snow.adOn",snowSt().adOn||"yes",[["yes","строить: равномерный, ендовы, перепады, парапеты"],["no","не строить"]],{full:true})}
+    ${sel("Чрезвычайный снегопад sAd (особая ситуация, ф. 5.2)","snow.adOn",snowSt().adOn||"yes",[["yes","строить: равномерная схема без наносов"],["no","не строить"]],{full:true,hint:"РК — случай В3 (табл. А.1): с sAd — только схема без наносов; наносы в особой ситуации — по прил. В (чрезвычайные наносы)."})}
     ${sel("Снегозадержатели / парапет у карниза скатных кровель","snow.guard",snowSt().guard||"no",[["no","нет"],["yes","есть — μ1 ≥ 0,8 (пп. 5.3.2(2), 5.3.3(2))"]],{full:true})}
     ${sel("Особые наносы (Прил. В, НП.2.2.2)","snow.acc",snowSt().acc||"yes",[["yes","учитывать — отдельные аварийные схемы"],["no","не учитывать"]],{full:true,hint:"s = μ·sk без Ce и Ct (ф. 5.3); вне наноса снега нет"})}
     ${sel("Свес снега с края кровли (п. 6.3)","snow.over",snowSt().over||"no",[["no","не учитывать"],["yes","учитывать"]],{full:true,hint:"Рекомендуется для площадок выше 800 м над уровнем моря (прим. к п. 6.3(1))"})}</div></details>`; }
@@ -3734,7 +3734,7 @@ function snowSchemes(){ const B=allBlocks(), steps=snowSteps(B), vals=snowValley
   if(steps.length) sch.push({id:"D",kind:"d",steps,name:"Снеговой мешок у перепада высот",short:"мешок у перепада"});
   const par=snowParapets(B); if(par.length) sch.push({id:"P",kind:"p",par,name:"Снег у парапетов (п. 6.2, рис. 6.1)",short:"у парапетов"});
   const obs=snowObs(B); if(obs.length) sch.push({id:"O",kind:"o",obs,name:"Снег у надстроек на кровле (п. 6.2, рис. 6.1)",short:"у надстроек"});
-  if(snowSt().adOn!=="no"&&snowSAd()>0) sch.filter(x=>x.kind==="u"||x.kind==="g"||x.kind==="v"||x.kind==="d"||x.kind==="p"||x.kind==="o"||x.kind==="cyl").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Чрезвычайный снегопад (особая ситуация, sAd) — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"Чрезвычайный снегопад: "+x.short}));
+  if(snowSt().adOn!=="no"&&snowSAd()>0) /* РК — случай В3 (табл. А.1, НП.2.2–2.3, НП.2.10.1): чрезвычайный снегопад sAd — только схема [3] без учёта наносов (ф. 5.2); наносы в особой ситуации — по прил. В (ф. 5.3) */ sch.filter(x=>x.kind==="u").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Чрезвычайный снегопад (особая ситуация, sAd) — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"Чрезвычайный снегопад: "+x.short}));
   if(snowSt().acc!=="no") snowAccSchemes(B,vals,steps,par).forEach(x=>sch.push(x));
   sch.forEach((x,i)=>x.tag="S"+(i+1)); return sch; }
 // Приложение В — чрезвычайные (особые) наносы, НП.2.2.2: аварийное воздействие; s = μ·sk (ф. 5.3, без Ce и Ct); рядом на кровле снега нет (В.1(2))
