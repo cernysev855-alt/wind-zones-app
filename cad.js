@@ -212,7 +212,7 @@ function vpBody(key,c,groups){ const snow=S.mode==="snow";
   return `<div class="walls">${wallElevations(groups,c)}</div>`; }
 function viewports(){
   if(S.view==="help"||S.view==="method"||S.view==="lira"||IMP) return `<div class="vfull">${stageSafe()}</div>`;
-  if(S.mode==="posts") return `<div class="vfull">${stageSafe()}</div>`;
+  if(S.mode==="posts") return objGrid();
   if(inputErr()&&GOOD){ const real=S.blocks; S.blocks=GOOD; try{ return `<div class="inerr">${IC("error")}Ошибка ввода в корпусах — показан последний верный расчёт.</div>`+vpGrid(); } finally{ S.blocks=real; } }
   return vpGrid(); }
 function vpGrid(){ const snow=S.mode==="snow", c=snow?null:curCase(), groups=c?computeCase(c):null, L=vpList();
@@ -238,6 +238,97 @@ function muChart(){ const M1=NORMS.cur("s.T5.2","mu1"), M2=NORMS.cur("s.T5.2","m
   const vt=B.filter(b=>/^vault/.test(b.roof)); const note=vt.length?`<text x="${x0}" y="${H-6}" fill="var(--muted)">Свод: μ3 по п. 5.3.5 (рис. 5.5) — см. план и разрез</text>`:"";
   return `<svg class="plan" viewBox="0 0 ${W} ${H}" font-size="11" font-family="var(--f-mono)" fill="var(--ink)"><text x="${x0}" y="16" font-weight="600">Табл. 5.2 / рис. 5.1: коэффициент формы μ по уклону α</text><line x1="${x0}" y1="${y0}" x2="${X(60)}" y2="${y0}" stroke="var(--muted)"/><line x1="${x0}" y1="${y0}" x2="${x0}" y2="${Y(2)}" stroke="var(--muted)"/>${g}${note}</svg>`; }
 
+// ---------- сооружения: 3D, эпюра/план, профиль qp(z), схема норм ----------
+CAD.o3={az:-35,el:24,zoom:1};
+function objOf(){ const P=postsSt(); return P.find(x=>x.id===S.pSel)||P[0]; }
+function objKindName(p){ return p.kind==="canopy"?(p.ctype==="mono"?"навес односкатный":p.ctype==="multi"?"навес шедовый":"навес двускатный"):p.kind?OBJ_KINDS[p.kind].toLowerCase():postSecLabel(p).toLowerCase(); }
+function objTop(p){ const n=v=>+v||0; if(p.kind==="canopy") return n(p.ch); if(p.kind==="fwall") return n(p.h); if(p.kind==="sign") return n(p.zg)+n(p.h); if(p.kind==="sphere") return n(p.zg)+n(p.b); if(p.kind==="flag") return n(p.zt); if(p.kind==="bridge") return n(p.ze)+n(p.d)/2; return n(p.z0)+n(p.H); }
+// грани сооружения в координатах: x — по ветру, y — поперёк, z — вверх
+function objFaces(p){ const F=[], n=v=>+v||0, box=(x0,y0,z0,x1,y1,z1,f,tag)=>{ const P=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].forEach((q,i)=>F.push({p:q.map(k=>P[k]),f:Array.isArray(f)?f[i]:f,tag})); };
+  const STL="#c3ceda", ROOF="#f1d27a", ZC=L=>(ZCOL[L]||["#ccc"])[0];
+  if(p.kind==="canopy"){ const b=n(p.cb), d=n(p.cd), h=n(p.ch), a=(+p.alpha||0)*Math.PI/180, t=Math.min(b,d)/40;
+    [[0,0],[d,0],[0,b],[d,b]].forEach(([x,y])=>box(x-t,y-t,0,x+t,y+t,p.ctype==="mono"?h+(d/2-x)*Math.tan(a):h,STL));
+    if(p.ctype==="mono"){ const z=x=>h+(d/2-x)*Math.tan(a); F.push({p:[[0,0,z(0)],[d,0,z(d)],[d,b,z(d)],[0,b,z(0)]],f:ROOF,tag:"roof"}); }
+    else { const r=h+d/2*Math.tan(Math.abs(a))*(a<0?-1:1); F.push({p:[[0,0,h],[d/2,0,r],[d/2,b,r],[0,b,h]],f:ROOF,tag:"roof"},{p:[[d/2,0,r],[d,0,h],[d,b,h],[d/2,b,r]],f:"#e7bd58",tag:"roof"}); }
+    return {F,X:d,Y:b,Z:h}; }
+  if(p.kind==="fwall"){ let R; try{ R=objCalc(p); }catch(_){ R={}; } const h=n(p.h), l=n(p.l), t=Math.max(0.15,h/30);
+    if(R&&R.zones) R.zones.forEach(z=>box(0,z.x0,0,t,z.x1,h,ZC(z.L))); else box(0,0,0,t,l,h,STL); return {F,X:t,Y:l,Z:h}; }
+  if(p.kind==="sign"){ const b=n(p.b), h=n(p.h), zg=n(p.zg), t=Math.max(0.12,h/25);
+    [b*0.25,b*0.75].forEach(y=>box(-t,y-t,0,t,y+t,zg,STL)); box(-t,0,zg,t,b,zg+h,"#9db6d3"); return {F,X:2*t,Y:b,Z:zg+h}; }
+  if(p.kind==="sphere"){ const b=n(p.b), zg=n(p.zg); box(-b/12,-b/12,0,b/12,b/12,zg,STL); return {F,X:b,Y:b,Z:zg+b,sph:{c:[0,0,zg+b/2],r:b/2}}; }
+  if(p.kind==="flag"){ const h=n(p.h), l=n(p.l), zt=n(p.zt), t=Math.max(0.08,zt/80); box(-t,-t,0,t,t,zt,STL); F.push({p:[[0,t,zt],[l,t,zt],[l,t,zt-h],[0,t,zt-h]],f:"#e4705f"}); return {F,X:l,Y:t,Z:zt}; }
+  if(p.kind==="bridge"){ const b=n(p.b), d=n(p.d), L=n(p.L), ze=n(p.ze), zt=ze-d/2;
+    [0.04*L,0.96*L].forEach(y=>box(-b*0.3,y-b*0.12,0,b*0.3,y+b*0.12,zt,STL)); box(-b/2,0,zt,b/2,L,zt+d,[ROOF,ROOF,"#dfe6ee","#c3ceda","#dfe6ee","#c3ceda"]); return {F,X:b,Y:L,Z:zt+d}; }
+  // стойка
+  const D=postDims(p), H=n(p.H), z0=n(p.z0), bx=Math.max(D.X.d||D.X.b,H/40), by=Math.max(D.X.b,H/40);
+  if(p.sec==="lat"){ const t=Math.max(bx,by)/14; [[0,0],[bx,0],[0,by],[bx,by]].forEach(([x,y])=>box(x-t,y-t,z0,x+t,y+t,z0+H,STL)); for(let z=z0;z<z0+H-1e-6;z+=Math.max(bx,by)) F.push({p:[[0,by,z],[bx,by,z+Math.max(bx,by)],[bx,by,z+Math.max(bx,by)+0.02],[0,by,z+0.02]],f:"#33475f"}); return {F,X:bx,Y:by,Z:z0+H}; }
+  if(p.sec==="pipe"||p.sec==="poly"){ const r=bx/2, m=p.sec==="poly"?8:16; for(let i=0;i<m;i++){ const a0=2*Math.PI*i/m, a1=2*Math.PI*(i+1)/m; F.push({p:[[r*Math.cos(a0),r*Math.sin(a0),z0],[r*Math.cos(a1),r*Math.sin(a1),z0],[r*Math.cos(a1),r*Math.sin(a1),z0+H],[r*Math.cos(a0),r*Math.sin(a0),z0+H]],f:STL}); }
+    F.push({p:Array.from({length:m},(_,i)=>[r*Math.cos(2*Math.PI*i/m),r*Math.sin(2*Math.PI*i/m),z0+H]),f:"#dfe6ee"}); return {F,X:bx,Y:bx,Z:z0+H}; }
+  if(p.sec==="I"||p.sec==="C"){ const tf=Math.max(bx,by)/10; box(-bx/2,-by/2,z0,bx/2,-by/2+tf,z0+H,STL); box(-bx/2,by/2-tf,z0,bx/2,by/2,z0+H,STL); box(-tf/2,-by/2,z0,tf/2,by/2,z0+H,"#dfe6ee"); return {F,X:bx,Y:by,Z:z0+H}; }
+  box(-bx/2,-by/2,z0,bx/2,by/2,z0+H,STL); return {F,X:bx,Y:by,Z:z0+H}; }
+function obj3d(p){ const O=objFaces(p), V=CAD.o3, a=V.az*Math.PI/180, e=V.el*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a), ce=Math.cos(e), se=Math.sin(e);
+  const cx=O.X/2, cy=O.Y/2, pr=([x,y,z])=>{ const X=x-cx, Y=y-cy, xr=X*ca-Y*sa, yr=X*sa+Y*ca; return [xr, yr*se-z*ce, yr*ce+z*se]; };
+  const M=Math.max(O.X,O.Y,O.Z,1), wl=M*0.18;
+  // ветер — стрелки к наветренной стороне (−x → +x)
+  const arr=[]; const zs=[0.25,0.55,0.85].map(k=>k*O.Z); const x0=-M*0.35;
+  zs.forEach(z=>arr.push([[x0-wl,cy,z],[x0,cy,z]]));
+  const all=O.F.flatMap(f=>f.p.map(pr)).concat(arr.flat().map(pr)); if(O.sph){ const [a,b,c]=O.sph.c, r=O.sph.r; [[a-r,b,c],[a+r,b,c],[a,b,c+r],[a,b-r,c],[a,b+r,c]].forEach(q=>all.push(pr(q))); } const g=[[-M*0.6,-M*0.3,0],[O.X+M*0.3,-M*0.3,0],[O.X+M*0.3,O.Y+M*0.3,0],[-M*0.6,O.Y+M*0.3,0]].map(pr); all.push(...g);
+  const xs=all.map(q=>q[0]), ys=all.map(q=>q[1]), mx0=Math.min(...xs), mx1=Math.max(...xs), my0=Math.min(...ys), my1=Math.max(...ys), m=(mx1-mx0)*0.06;
+  const W=(mx1-mx0+2*m)/V.zoom, Hh=(my1-my0+2*m)/V.zoom, cxx=(mx0+mx1)/2, cyy=(my0+my1)/2;
+  const P2=pts=>pts.map(q=>{ const r=pr(q); return r[0].toFixed(3)+","+r[1].toFixed(3); }).join(" ");
+  const fs=M*0.035, sw=M*0.003, faces=O.F.map(f=>({f,d:f.p.reduce((s,q)=>s+pr(q)[2],0)/f.p.length})).sort((u,v)=>u.d-v.d);
+  let s=`<polygon points="${g.map(q=>q[0].toFixed(3)+","+q[1].toFixed(3)).join(" ")}" fill="var(--ground)" stroke="var(--line)" stroke-width="${sw}"/>`;
+  s+=faces.map(({f})=>`<polygon points="${P2(f.p)}" fill="${f.f}" stroke="#33475f" stroke-width="${sw}" stroke-linejoin="round"/>`).join("");
+  if(O.sph){ const c=pr(O.sph.c); s+=`<circle cx="${c[0]}" cy="${c[1]}" r="${O.sph.r}" fill="#9db6d3" stroke="#33475f" stroke-width="${sw}"/>`; }
+  s+=arr.map(([u,v])=>{ const A=pr(u), B=pr(v); return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="var(--accent)" stroke-width="${sw*4}" marker-end="url(#oa)"/>`; }).join("");
+  const lab=pr([x0-wl,cy,O.Z*0.98]); s+=`<text x="${lab[0]}" y="${lab[1]}" font-size="${fs}" fill="var(--accent)">ветер</text>`;
+  const top=pr([O.sph?O.sph.c[0]:O.X/2,O.sph?O.sph.c[1]:O.Y/2,O.Z]); s+=`<text x="${top[0]+fs}" y="${top[1]-fs*0.6}" font-size="${fs}" fill="var(--ink)" font-family="var(--f-mono)">+${fmt(O.Z,2)}</text>`;
+  return `<svg id="o3" class="plan" viewBox="${cxx-W/2} ${cyy-Hh/2} ${W} ${Hh}" style="cursor:grab;touch-action:none"><defs><marker id="oa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>${s}</svg>`; }
+function objZe(p){ try{ if(p.kind==="canopy") return +p.ch||0; if(p.kind){ const R=objCalc(p); if(R.ze!=null) return R.ze; } }catch(_){} return objTop(p); }
+function qpChart(p){ const K=siteConsts(), top=objZe(p), zm=Math.max(10,top*1.35), W=420, H=340, x0=54, y0=300, qs=[]; for(let i=0;i<=60;i++){ const z=zm*i/60; qs.push([z,qpAt(K,Math.max(z,1e-3))]); }
+  const qmax=Math.max(...qs.map(q=>q[1]))*1.1, X=q=>x0+q/qmax*(W-80), Y=z=>y0-z/zm*(H-60); let g="";
+  for(let k=0;k<=4;k++){ const z=zm*k/4; g+=`<line x1="${x0}" y1="${Y(z)}" x2="${W-20}" y2="${Y(z)}" stroke="var(--line)"/><text x="${x0-6}" y="${Y(z)+4}" text-anchor="end">${fmt(z,1)}</text>`; }
+  for(let k=0;k<=4;k++){ const q=qmax*k/4; g+=`<line x1="${X(q)}" y1="${y0}" x2="${X(q)}" y2="${Y(zm)}" stroke="var(--line)"/><text x="${X(q)}" y="${y0+15}" text-anchor="middle">${fmt(q,2)}</text>`; }
+  g+=`<polyline points="${qs.map(([z,q])=>X(q).toFixed(1)+","+Y(z).toFixed(1)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>`;
+  const q=qpAt(K,top); g+=`<line x1="${x0}" y1="${Y(top)}" x2="${X(q)}" y2="${Y(top)}" stroke="#d9574a" stroke-dasharray="4 3"/><circle cx="${X(q)}" cy="${Y(top)}" r="4.5" fill="#d9574a"/><text x="${X(q)+8}" y="${Y(top)-6}" fill="#d9574a" font-weight="600">ze = ${fmt(top,2)} м → qp = ${fmt(q,3)} кПа</text>`;
+  g+=`<line x1="${x0}" y1="${Y(K.zmin)}" x2="${W-20}" y2="${Y(K.zmin)}" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${W-22}" y="${Y(K.zmin)-4}" text-anchor="end" fill="var(--muted)">zmin = ${fmt(K.zmin,0)} м</text>`;
+  return `<svg class="plan" viewBox="0 0 ${W} ${H}" font-size="11" font-family="var(--f-mono)" fill="var(--ink)"><text x="${x0}" y="16" font-weight="600">qp(z), кПа — п. 4.5, ф. (4.8)</text><text x="14" y="${Y(zm/2)}" transform="rotate(-90 14 ${Y(zm/2)})" text-anchor="middle">z, м</text><line x1="${x0}" y1="${y0}" x2="${W-20}" y2="${y0}" stroke="var(--muted)"/><line x1="${x0}" y1="${y0}" x2="${x0}" y2="${Y(zm)}" stroke="var(--muted)"/>${g}</svg>`; }
+function objFig(p){ const m=p.kind==="canopy"?(p.ctype==="mono"?["w_tab_7.6","табл. 7.6"]:["w_tab_7.7","табл. 7.7"]):p.kind==="fwall"?["w_fig_7.19","рис. 7.19"]:p.kind==="sign"?["w_fig_7.21","рис. 7.21"]:p.kind==="sphere"?["w_fig_7.30","рис. 7.30"]:p.kind==="flag"?["w_tab_7.15","табл. 7.15"]:p.kind==="bridge"?["w_fig_8.3","рис. 8.3"]
+    :p.sec==="rect"?["w_fig_7.23","рис. 7.23"]:p.sec==="pipe"?["w_fig_7.28","рис. 7.28"]:p.sec==="poly"?["w_tab_7.11","табл. 7.11"]:p.sec==="lat"?["w_fig_7.33","рис. 7.33"]:p.sec==="cust"?["w_fig_7.36","рис. 7.36"]:["w_fig_7.25","рис. 7.25"];
+  return {t:"Схема норм · "+m[1],h:`<div class="nfig"><img src="norms/fig/${m[0]}.png" alt="${m[1]}"></div>`}; }
+function objElev(p){ const R=objCalc(p); if(R.err) return `<div class="msg err" style="margin:12px">${esc(R.err)}</div>`;
+  const n=v=>+v||0, top=objTop(p), W=420, H=340, m=40, sc=(H-2*m)/Math.max(top,1), gx=W/2, gy=H-m, Y=z=>gy-z*sc;
+  let g=`<line x1="20" y1="${gy}" x2="${W-20}" y2="${gy}" stroke="var(--ink)"/>`, F="";
+  const dim=(z0,z1,x,t)=>`<line x1="${x}" y1="${Y(z0)}" x2="${x}" y2="${Y(z1)}" stroke="var(--muted)" marker-start="url(#da)" marker-end="url(#da)"/><text x="${x+5}" y="${(Y(z0)+Y(z1))/2+4}" fill="var(--muted)">${t}</text>`;
+  const arrow=(x,y,dx,dy,t,c)=>`<line x1="${x}" y1="${y}" x2="${x+dx}" y2="${y+dy}" stroke="${c||"#d9574a"}" stroke-width="2.5" marker-end="url(#fa)"/><text x="${dx?x:x+8}" y="${dx?y-8:y+dy}" fill="${c||"#d9574a"}" font-weight="600" text-anchor="start">${t}</text>`;
+  if(p.kind==="sign"){ const b=n(p.b), h=n(p.h), zg=n(p.zg), w=b*sc; g+=`<rect x="${gx-w*0.3}" y="${Y(zg)}" width="6" height="${zg*sc}" fill="#8a9bb0"/><rect x="${gx+w*0.3-6}" y="${Y(zg)}" width="6" height="${zg*sc}" fill="#8a9bb0"/><rect x="${gx-w/2}" y="${Y(zg+h)}" width="${w}" height="${h*sc}" fill="#9db6d3" stroke="#33475f"/>`;
+    g+=dim(0,zg,gx+w/2+14,"zg = "+fmt(zg,2))+dim(zg,zg+h,gx+w/2+14,"h = "+fmt(h,2));
+    F=arrow(gx-w/2-60,Y(R.zc),50,0,`F = ${fmt(R.F,2)} кН`)+`<line x1="${gx+R.e*sc}" y1="${Y(zg+h)-6}" x2="${gx+R.e*sc}" y2="${Y(zg)+6}" stroke="#d9574a" stroke-dasharray="4 3"/><text x="${gx+R.e*sc+4}" y="${Y(zg+h)-10}" fill="#d9574a">e = ±${fmt(R.e,2)} м</text>`; }
+  if(p.kind==="sphere"){ const b=n(p.b), zg=n(p.zg), r=b/2*sc; g+=`<rect x="${gx-3}" y="${Y(zg)}" width="6" height="${zg*sc}" fill="#8a9bb0"/><circle cx="${gx}" cy="${Y(zg)-r}" r="${r}" fill="#9db6d3" stroke="#33475f"/>`;
+    g+=dim(0,zg,gx+r+16,"zg = "+fmt(zg,2))+dim(zg,zg+b,gx+r+16,"b = "+fmt(b,2));
+    F=arrow(gx-r-60,Y(zg)-r,50,0,`Fx = ${fmt(R.Fx,2)} кН`)+(Math.abs(R.Fz)>1e-9?arrow(gx,Y(zg)-r,0,-45,`Fz = ${fmt(R.Fz,2)} кН`,"#2f6fd0"):""); }
+  if(p.kind==="flag"){ const h=n(p.h), l=n(p.l), zt=n(p.zt); g+=`<rect x="${gx-60}" y="${Y(zt)}" width="5" height="${zt*sc}" fill="#8a9bb0"/><rect x="${gx-55}" y="${Y(zt)}" width="${l*sc}" height="${h*sc}" fill="#e4705f" fill-opacity=".8" stroke="#33475f"/>`;
+    g+=dim(0,zt,gx-75,"zt = "+fmt(zt,2))+dim(zt-h,zt,gx-55+l*sc+14,"h = "+fmt(h,2));
+    F=R.cases.map((c,i)=>`<text x="24" y="${24+i*16}" fill="#d9574a" font-weight="600">${esc(c.t)}: F = ${fmt(c.F,2)} кН</text>`).join(""); }
+  g+=`<text x="24" y="${H-12}" fill="var(--muted)">ze = ${fmt(R.ze,2)} м · qp(ze) = ${fmt(R.qp,3)} кПа</text>`;
+  return `<svg class="plan" viewBox="0 0 ${W} ${H}" font-size="11" font-family="var(--f-mono)" fill="var(--ink)"><defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker><marker id="da" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker></defs>${g}${F}</svg>`; }
+function objDraw(p){ try{ if(p.kind==="canopy"){ const R=canCalc(p); return {t:"План навеса · зоны",h:R.err?`<div class="msg err">${esc(R.err)}</div>`:canSVG(R)}; }
+    if(p.kind==="sign"||p.kind==="sphere"||p.kind==="flag") return {t:"Фасад · отметки и силы",h:objElev(p)};
+    if(p.kind){ const html=objBody(p), m=html.match(/<svg[\s\S]*?<\/svg>/); return {t:p.kind==="fwall"?"Развёртка стены · зоны":"Схема",h:m?m[0]:`<div class="fhint" style="margin:12px">Схема — в таблице расчёта ниже.</div>`}; }
+    const R=postCalc(p); return {t:"Эпюра q(z) · ветер по X и Y",h:R.err?`<div class="msg err">${esc(R.err)}</div>`:postSVG(R)}; }catch(e){ return {t:"Схема",h:`<div class="msg err">${esc(e.message)}</div>`}; } }
+function objGrid(){ if(S.view==="help"||S.view==="method"||IMP) return `<div class="vfull">${stageSafe()}</div>`;
+  const p=objOf(), dr=objDraw(p), fg=objFig(p), L=[["o3d","3D · "+objKindName(p),obj3d(p)],["odraw",dr.t,dr.h],["oqp","Профиль qp(z)",qpChart(p)],["ofig",fg.t,fg.h]];
+  const act=L.some(x=>x[0]===S.vpAct)?S.vpAct:"o3d", mx=S.vpMax&&L.some(x=>x[0]===S.vpMax)?S.vpMax:null;
+  return `<div class="vps ${mx?"one":""}">${L.map(([k,t,h])=>mx&&k!==mx?"":`<section class="vp ${k===act?"act":""}" data-vp="${k}"><header class="vh" data-act="cadVp" data-v="${k}"><b>${esc(t)}</b><span>${k==="o3d"?esc(p.name):""}</span><button class="vb" data-act="cadMax" data-v="${mx?"":k}" title="${mx?"Четыре вида":"Развернуть"}">${mx?"⧉":"⤢"}</button></header><div class="vc canvas ${k==="ofig"?"vfig":""}" data-vc="${k}">${h}${k==="o3d"?`<div class="zoom"><button data-act="cadZ" data-v="in" data-k="o3d">+</button><button data-act="cadZ" data-v="out" data-k="o3d">−</button><button data-act="cadZ" data-v="fit" data-k="o3d">⤢</button></div>`:""}</div></section>`).join("")}</div>`; }
+function objSummary(){ const P=postsSt();
+  const res=p=>{ try{ if(p.kind==="canopy"){ const R=canCalc(p); return R.err?esc(R.err):`Fw вниз ${fmt(R.Fmax,1)} / вверх ${fmt(R.Fmin,1)} кН`; }
+      if(p.kind){ const R=objCalc(p); if(R.err) return esc(R.err); if(R.F!=null) return `F = ${fmt(R.F,2)} кН`; if(R.Fx!=null) return `Fx = ${fmt(R.Fx,2)} кН`; if(R.cases) return R.cases.map(c=>`F = ${fmt(c.F,2)} кН`).join(" / "); if(R.gen) return `Fx = ${fmt(R.gen.F,1)} кН`; return ""; }
+      const R=postCalc(p); return R.err?esc(R.err):`q max X ${fmt(Math.max(...R.dirs[0].segs.map(g=>g.q)),3)} / Y ${fmt(Math.max(...R.dirs[1].segs.map(g=>g.q)),3)} кН/м · F ${fmt(R.dirs[0].F,2)} / ${fmt(R.dirs[1].F,2)} кН`; }catch(e){ return esc(e.message); } };
+  return `<table class="ct"><thead><tr><th>Сооружение</th><th>Тип</th><th>Верх, м</th><th>qp(верх), кПа</th><th>Результат</th></tr></thead><tbody>${P.map(p=>`<tr class="click ${p.id===S.pSel?"sel":""}" data-act="pSel" data-id="${p.id}"><td class="l"><b>${esc(p.name)}</b></td><td class="l">${esc(objKindName(p))}</td><td>${fmt(objTop(p),2)}</td><td>${fmt(qpAt(siteConsts(),Math.max(objTop(p),1e-3)),3)}</td><td class="l">${res(p)}</td></tr>`).join("")}</tbody></table>`; }
+function objCalcHtml(){ const p=objOf(); let h; try{ if(p.kind==="canopy") h=canBody(p); else if(p.kind) h=objBody(p); else { const st=viewPostsStage(""); const m=st.match(/<div class="sarea">([\s\S]*)<\/div>(<div class="foot">[\s\S]*)?<\/section>$/); h=m?m[1]:st; } }catch(e){ h=`<div class="msg err">${esc(e.message)}</div>`; }
+  return `<div class="tpost">${h}</div>`; }
+
 // ---------- таблицы внизу ----------
 function zonesTable(){ const c=curCase(); if(!c) return `<div class="msg">Нет направлений ветра.</div>`;
   const R=calcAll(), tag=caseTag(c), col=curCol(c), b0=col&~1, rows=R.zones.filter(z=>z.tag===tag);
@@ -248,7 +339,9 @@ function zonesTable(){ const c=curCase(); if(!c) return `<div class="msg">Нет
 function checksTable(){ const L=validateBlocks().concat(siteIssues()); if(!L.length) return `<div class="msg ok">Ошибок и предупреждений нет.</div>`;
   return `<table class="ct"><thead><tr><th>Тип</th><th>Сообщение</th></tr></thead><tbody>${L.map(([e,t])=>`<tr><td class="l" style="color:${e?"var(--err)":"var(--warn)"}">${e?"ошибка":"внимание"}</td><td class="l">${esc(t)}</td></tr>`).join("")}</tbody></table>`; }
 function tables(){ if(S.tblOn===false&&!S.tblFull) return "";
-  if(S.mode==="posts"||S.view==="help"||S.view==="method"||IMP) return "";
+  if(S.view==="help"||S.view==="method"||IMP) return "";
+  if(S.mode==="posts"){ const tt=S.tt==="oall"?"oall":"ocalc"; const p=objOf();
+    return `<div class="tbl2 ${S.tblFull?"full":""}"><div class="ttabs">${[["ocalc","Расчёт · "+esc(p.name)],["oall","Все сооружения ("+postsSt().length+")"]].map(([k,t])=>`<button class="${k===tt?"on":""}" data-act="cadTT" data-v="${k}">${t}</button>`).join("")}<span class="rsp"></span><button class="tb" data-act="cadTblFull" title="${S.tblFull?"Свернуть":"Развернуть"} таблицы">${S.tblFull?"▾":"▴"}</button><button class="tb" data-act="cadTbl" title="Скрыть таблицы">✕</button></div><div class="tbody">${tt==="oall"?objSummary():objCalcHtml()}</div></div>`; }
   const snow=S.mode==="snow", tt=snow?(S.tt==="chk"?"chk":"snow"):(S.tt==="loads"||S.tt==="chk"?S.tt:"zones");
   const tabs=snow?[["snow","Нагрузки от снега"],["chk","Проверки"]]:[["zones","Зоны и давления "+(curCase()?caseTag(curCase()):"")],["loads","Комбинации и элементы"],["chk","Проверки"]];
   let body=""; try{ body=tt==="zones"?zonesTable():tt==="loads"?viewLoads():tt==="snow"?viewSnowLoads():checksTable(); }catch(e){ console.error(e); body=`<div class="msg err">${esc(e.message)}</div>`; }
@@ -284,7 +377,7 @@ function normsPanel(){ const T=objTags(), all=!!S.nrAll, by=x=>T.has(x.tag);
 function journal(){ const L=[], t=new Date(), hm=`${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`, add=s=>L.push(`<div><span>${hm}</span> ${s}</div>`);
   try{ const ty=objType(); add(`Тип: ${esc(ty.n.toLowerCase())} (${esc(ty.ref)})`);
     const K=siteConsts(); add(`Район ${esc((S.site||{}).zone||"")}: vb = ${fmt(K.vb,1)} м/с, местность ${["0","I","II","III","IV"][+((S.site||{}).terr??2)]}`);
-    if(S.mode==="posts"){ add(`Сооружений: ${(S.posts||[]).length}`); }
+    if(S.mode==="posts"){ const P=postsSt(); add(`Сооружений: ${P.length}`); P.forEach(p=>{ try{ add(`${esc(p.name)}: верх ${fmt(objTop(p),2)} м, qp = ${fmt(qpAt(K,Math.max(objTop(p),1e-3)),3)} кПа`); }catch(_){} }); }
     else { const B=allBlocks(), h=Math.max(...B.map(b=>b.ridge)); add(`qp(${fmt(h,2)} м) = ${fmt(qpAt(K,h),3)} кПа`);
       const R=calcAll(); S.cases.forEach(c=>{ const G=computeCase(c)[0]; if(G) add(`${caseTag(c)}: e = ${fmt(G.e,2)} м, h/d = ${fmt(G.hd,2)}${G.e>=G.d?" → зоны C нет":""}`); });
       add(`Комбинаций ветра: ${R.combos.length} ✓`);
@@ -351,7 +444,7 @@ function renderCad(){
 // масштаб и сдвиг — у каждого плоского вида свой
 function savePZCad(){ for(const [k,pz] of Object.entries(CAD.pz)){ try{ CAD.pzs[k]={z:pz.getZoom(),p:pz.getPan(),w:pz._w}; pz.destroy(); }catch(_){} } CAD.pz={}; PZ=null; }
 function initPZCad(){ if(!window.svgPanZoom) return;
-  document.querySelectorAll(".vp .vc > svg").forEach(svg=>{ if(svg.id==="v3") return; const vk=svg.parentNode.dataset.vc;
+  document.querySelectorAll(".vp .vc > svg").forEach(svg=>{ if(svg.id==="v3"||svg.id==="o3") return; const vk=svg.parentNode.dataset.vc;
     const k=vk+"|"+(S.mode||"")+"|"+svg.getAttribute("viewBox");
     try{ const pz=svgPanZoom(svg,{zoomScaleSensitivity:0.25,minZoom:0.5,maxZoom:30,dblClickZoomEnabled:false,fit:true,center:true}); pz._w=svg.clientWidth; pz._k=k;
       const o=CAD.pzs[k]; if(o&&Math.abs(o.w-pz._w)<2){ pz.zoom(o.z); pz.pan(o.p); } CAD.pz[vk]=pz; }catch(_){} });
@@ -374,9 +467,10 @@ document.addEventListener("click",e=>{ if(!isCad()) return;
   if(a==="cadVp"){ if(e.target.closest(".vb")) return; S.vpAct=v; PZ=CAD.pz[v]||null; if(v==="sec"||v==="plan"){ /* только активный вид */ } return done(); }
   if(a==="cadMax"){ S.vpMax=v||null; if(v) S.vpAct=v; return done(); }
   if(a==="cadZ"){ const k=b.dataset.k; e.stopImmediatePropagation(); e.preventDefault();
+    if(k==="o3d"){ const O=CAD.o3; if(v==="in") O.zoom=Math.min(8,O.zoom*1.25); if(v==="out") O.zoom=Math.max(0.4,O.zoom/1.25); if(v==="fit"){ O.zoom=1; O.az=-35; O.el=24; } drawO3(); return; }
     if(k==="3d"){ if(v==="in") V3.zoom=Math.min(8,V3.zoom*1.25); if(v==="out") V3.zoom=Math.max(0.5,V3.zoom/1.25); if(v==="fit"){ V3.zoom=1; V3.az=35; V3.el=28; } draw3d(); return; }
     const pz=CAD.pz[k]; if(!pz) return; if(v==="in") pz.zoomIn(); else if(v==="out") pz.zoomOut(); else { pz.resize(); pz.fit(); pz.center(); } return; }
-  if(a==="cadTT"){ S.tt=v; S.tblOn=true; if(v==="snow"&&S.mode!=="snow"){ goSec("snow"); S.rtab="snow"; } else if((v==="zones"||v==="loads")&&S.mode==="snow"){ goSec("wind"); } return done(); }
+  if(a==="cadTT"){ S.tt=v; S.tblOn=true; if(v==="ocalc"||v==="oall"){} else if(v==="snow"&&S.mode!=="snow"){ goSec("snow"); S.rtab="snow"; } else if((v==="zones"||v==="loads")&&S.mode==="snow"){ goSec("wind"); } return done(); }
   if(a==="cadTbl"){ S.tblOn=S.tblOn===false; S.tblFull=false; return done(); }
   if(a==="cadTblFull"){ S.tblFull=!S.tblFull; S.tblOn=true; return done(); }
   if(a==="cadRd"){ S.rdOn=S.rdOn===false; return done(); }
@@ -386,6 +480,13 @@ document.addEventListener("click",e=>{ if(!isCad()) return;
   if(a==="cadTheme"){ const r=document.documentElement, cur=r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"); r.dataset.theme=cur==="dark"?"light":"dark"; try{ localStorage.setItem("windzones.theme",r.dataset.theme); }catch(_){} return done(); }
   if(a==="cadClassic"){ S.ui="classic"; CAD.dlg=false; e.stopImmediatePropagation(); e.preventDefault(); document.body.classList.remove("cad"); render(); toast("Прежний интерфейс. Вернуть новый — кнопка «Новый интерфейс» вверху."); return; }
 },true);
+// 3D сооружения: поворот мышью, масштаб колесом
+function drawO3(){ const o=$("#o3"); if(!o) return; const t=document.createElement("div"); t.innerHTML=obj3d(objOf()); o.replaceWith(t.firstChild); }
+let DRO=null;
+document.addEventListener("pointerdown",e=>{ if(!e.target.closest("#o3")) return; DRO={x:e.clientX,y:e.clientY,az:CAD.o3.az,el:CAD.o3.el}; });
+document.addEventListener("pointermove",e=>{ if(!DRO) return; CAD.o3.az=DRO.az-(e.clientX-DRO.x)*0.4; CAD.o3.el=Math.max(5,Math.min(85,DRO.el+(e.clientY-DRO.y)*0.3)); if(!DRO.raf) DRO.raf=requestAnimationFrame(()=>{ if(DRO) DRO.raf=0; drawO3(); }); });
+document.addEventListener("pointerup",()=>{ DRO=null; });
+document.addEventListener("wheel",e=>{ if(!e.target.closest("#o3")) return; e.preventDefault(); CAD.o3.zoom=Math.max(0.4,Math.min(8,CAD.o3.zoom*(e.deltaY<0?1.15:1/1.15))); drawO3(); },{passive:false});
 // в прежнем интерфейсе — кнопка возврата
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=cadUi]"); if(!b) return; e.stopImmediatePropagation(); S.ui="cad"; render(); },true);
 document.addEventListener("keydown",e=>{ if(!isCad()) return; if(e.key==="Escape"&&CAD.dlg){ CAD.dlg=false; e.stopImmediatePropagation(); render(); }
@@ -461,6 +562,11 @@ body.cad #app{height:100vh}
 .cadw .vc .zoom button{width:26px;height:24px;font-size:13px}
 .vleg{position:absolute;left:6px;bottom:6px;z-index:3;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11.5px;max-width:60%}
 .vleg .legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.tpost svg:not(.ic){display:none!important}
+.tpost .card{border:0;box-shadow:none;padding:6px 4px;margin:0}
+.vfig{overflow:auto!important;background:#fff}
+.nfig{padding:8px;display:grid;place-items:center}
+.nfig img{max-width:100%;height:auto;display:block}
 .vfull{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);overflow:auto}
 .vfull > .stage{flex:1;min-height:0}
 .cadw .inerr{background:var(--err-bg);color:var(--err);padding:4px 10px;display:flex;gap:6px;align-items:center}
