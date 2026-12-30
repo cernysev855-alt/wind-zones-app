@@ -27,7 +27,7 @@ function guessType(){
   const b=B[0], r=b.roof;
   if(r==="flat") return b.eave==="parapet"?"flatPar":"flat";
   if(r==="mono") return "mono"; if(/^gable/.test(r)) return "gable"; if(r==="hip") return "hip"; if(/^vault/.test(r)) return "vault"; return "flat"; }
-function objType(){ const g=guessType(); if(S.otype&&TY[S.otype]&&STRUCT.has(S.otype)===STRUCT.has(g)) return TY[S.otype]; return TY[g]; }
+function objType(){ const g=guessType(); if(S.otype&&TY[S.otype]&&STRUCT.has(S.otype)&&STRUCT.has(g)) return TY[S.otype]; return TY[g]; }
 window.objType=objType;
 
 // ---------- признаки модели → какие пункты норм применяются ----------
@@ -202,10 +202,10 @@ function homeBody(){ const t=objType();
    <h3>Недавние проекты</h3><div class="plist2">${projMenu()||`<div class="fhint">Других проектов нет</div>`}</div></div>`; }
 
 // ---------- виды ----------
-function vpList(){ if(S.mode==="snow") return [["3d","3D · снег"],["plan","План кровли · s"],["sec","Разрез поперёк"],["secX","Разрез вдоль"]];
+function vpList(){ if(S.mode==="snow") return [["3d","3D · снег"],["plan","План кровли · s"],["sec","Разрез поперёк"],allBlocks().length>1?["secX","Разрез вдоль"]:["mu","μ(α) · табл. 5.2"]];
   return [["3d","3D · ветер"],["plan","План · зоны"],["sec","Разрез · эпюра w"],["walls","Развёртка стен"]]; }
 function vpBody(key,c,groups){ const snow=S.mode==="snow";
-  if(snow){ if(key==="3d") return view3d(null,null); if(key==="plan") return snowPlanSVG(); return sectionSVG(null,mainCut(key==="secX")); }
+  if(snow){ if(key==="3d") return view3d(null,null); if(key==="plan") return snowPlanSVG(); if(key==="mu") return muChart(); return sectionSVG(null,mainCut(key==="secX")); }
   if(!c) return `<div class="msg" style="margin:12px">Нет направлений ветра: вкладка «Ветер» → «Направления».</div>`;
   if(key==="3d") return view3d(groups,c); if(key==="plan") return planSVG(groups);
   if(key==="sec") return sectionSVG(groups,mainCut(c.dir==="W"||c.dir==="E"));
@@ -224,6 +224,19 @@ function vpGrid(){ const snow=S.mode==="snow", c=snow?null:curCase(), groups=c?c
     return `<section class="vp ${k===act?"act":""}" data-vp="${k}"><header class="vh" data-act="cadVp" data-v="${k}"><b>${t}</b><span>${right(k)}</span><button class="vb" data-act="cadMax" data-v="${mx?"":k}" title="${mx?"Четыре вида":"Развернуть"}">${mx?"⧉":"⤢"}</button></header>
       <div class="vc canvas" ${k==="3d"?'id="cv"':""} data-vc="${k}">${body}${k==="plan"&&leg?`<div class="vleg">${leg}</div>`:""}<div class="zoom"><button data-act="cadZ" data-v="in" data-k="${k}" title="Крупнее">+</button><button data-act="cadZ" data-v="out" data-k="${k}" title="Мельче">−</button><button data-act="cadZ" data-v="fit" data-k="${k}" title="Вписать">⤢</button></div></div></section>`; };
   return `<div class="vps ${mx?"one":""}">${L.map(pane).join("")}</div>`; }
+
+// ---------- μ(α) по табл. 5.2 с отметкой уклонов здания ----------
+function muChart(){ const M1=NORMS.cur("s.T5.2","mu1"), M2=NORMS.cur("s.T5.2","mu2"), B=allBlocks(), W=520, H=330, x0=52, y0=290, sx=(W-80)/60, sy=(H-70)/2;
+  const X=a=>x0+a*sx, Y=m=>y0-m*sy, path=C=>{ const pts=[]; for(let a=0;a<=60;a+=0.5) pts.push(X(a).toFixed(1)+","+Y(NORMS.lin(C,a)).toFixed(1)); return pts.join(" "); };
+  const val=B.some(b=>/^gable/.test(b.roof))&&B.length>1; let g="";
+  for(let a=0;a<=60;a+=15) g+=`<line x1="${X(a)}" y1="${y0}" x2="${X(a)}" y2="${Y(2)}" stroke="var(--line)"/><text x="${X(a)}" y="${y0+15}" text-anchor="middle">${a}°</text>`;
+  for(let m=0;m<=2;m+=0.4) g+=`<line x1="${x0}" y1="${Y(m)}" x2="${X(60)}" y2="${Y(m)}" stroke="var(--line)"/><text x="${x0-6}" y="${Y(m)+4}" text-anchor="end">${fmt(m,1)}</text>`;
+  g+=`<polyline points="${path(M1)}" fill="none" stroke="var(--accent)" stroke-width="2.2"/><text x="${X(32)}" y="${Y(NORMS.lin(M1,32))-8}" fill="var(--accent)">μ1</text>`;
+  if(val) g+=`<polyline points="${path(M2)}" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 3"/><text x="${X(22)}" y="${Y(NORMS.lin(M2,22))-8}" fill="#c2410c">μ2 (ендова)</text>`;
+  const seen=new Set(); B.filter(b=>!/^vault/.test(b.roof)).forEach(b=>{ const a=b.roof==="flat"?0:Math.abs(+b.alpha||0); const k=a.toFixed(2); if(seen.has(k)) return; seen.add(k);
+    const m=snowSt().guard==="yes"?Math.max(M1[0][1],NORMS.lin(M1,a)):NORMS.lin(M1,a); g+=`<circle cx="${X(Math.min(60,a))}" cy="${Y(m)}" r="5" fill="#d9574a" stroke="#fff"/><text x="${X(Math.min(60,a))+8}" y="${Y(m)-8}" fill="#d9574a" font-weight="600">${esc(b.name)}: α = ${fmt(a,1)}° → μ1 = ${fmt(m,2)}</text>`; });
+  const vt=B.filter(b=>/^vault/.test(b.roof)); const note=vt.length?`<text x="${x0}" y="${H-6}" fill="var(--muted)">Свод: μ3 по п. 5.3.5 (рис. 5.5) — см. план и разрез</text>`:"";
+  return `<svg class="plan" viewBox="0 0 ${W} ${H}" font-size="11" font-family="var(--f-mono)" fill="var(--ink)"><text x="${x0}" y="16" font-weight="600">Табл. 5.2 / рис. 5.1: коэффициент формы μ по уклону α</text><line x1="${x0}" y1="${y0}" x2="${X(60)}" y2="${y0}" stroke="var(--muted)"/><line x1="${x0}" y1="${y0}" x2="${x0}" y2="${Y(2)}" stroke="var(--muted)"/>${g}${note}</svg>`; }
 
 // ---------- таблицы внизу ----------
 function zonesTable(){ const c=curCase(); if(!c) return `<div class="msg">Нет направлений ветра.</div>`;
@@ -302,7 +315,7 @@ function dialog(){ if(!CAD.dlg) return "";
      <div class="dh">Будут подключены разделы норм</div><div class="cbl">${on.map(x=>`<div class="cb"><i class="on">✓</i><code>${esc(x.ref)}</code> ${esc(x.t)}</div>`).join("")}</div></div></div>
    <div class="dft"><span class="fhint">Площадка, район и настройки сохранятся. Ctrl+Z — вернуть прежний объект.</span><span class="rsp"></span><button class="b p" data-act="cadDlgOk">Создать</button><button class="b" data-act="cadDlgX">Отмена</button></div></div>`; }
 function applyType(k){ const t=TY[k]; if(!t) return;
-  S.pid=nid("p"); S.title=""; S.otype=k; S.ov={}; S.check=null; S.exportKey=null; S.selZone=null; S.selEl=null; S.snowPt=null; IMP=null;
+  HIST.silent=true; S.pid=nid("p"); S.title=""; S.otype=k; S.ov={}; S.check=null; S.exportKey=null; S.selZone=null; S.selEl=null; S.snowPt=null; IMP=null;
   if(t.cat==="bld"){ if(t.tpl.ex){ const e=exampleState(); S.blocks=e.blocks; S.cases=e.cases; }
     else { S.blocks=t.tpl.b.map(b=>({nx0:1,ly0:"А",lxc:"",lyc:"",...b,id:nid("b")}));
       S.cases=[]; for(const d of ["S","N","W","E"]) S.cases.push(newCase(S,d)); const ord={N:0,S:1,W:2,E:3}; S.cases.sort((p,q)=>ord[p.dir]-ord[q.dir]); }
