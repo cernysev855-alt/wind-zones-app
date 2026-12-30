@@ -556,7 +556,7 @@ body.mn .sarea.msarea{padding:80px 32px 110px 120px} .mtoc{top:0}
 @media (max-width:760px){ body.mn .sarea.msarea{padding:8px} .meth{grid-template-columns:1fr} .mtoc{position:static;max-height:none} }
 </style>
 <!-- база норм: все таблицы, коэффициенты и графики СП РК / НП — в папке norms/ (см. norms/README.md) -->
-<script src="norms/core.js"></script><script src="norms/wind.js"></script><script src="norms/snow.js"></script><script src="norms/sortament.js"></script><script src="norms/figs.js"></script><script src="method.js"></script>
+<script src="norms/core.js"></script><script src="norms/wind.js"></script><script src="norms/snow.js"></script><script src="norms/sortament.js"></script><script src="norms/figs.js"></script><script src="norms/profiles.js"></script><script src="method.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -1442,12 +1442,13 @@ function buildBook(){
   const inp=[["v_b0","Основная базовая скорость ветра vb,0",vb0,"м/с","Ветровой район "+(st.zone||"III")+" (карта НП РК)"],["cdir","Коэффициент направления cdir",1,"—","НП РК, п. 4.2"],["cseason","Сезонный коэффициент cseason",1,"—","НП РК, п. 4.2"],
     ["terrain","Категория местности",cat,"—","табл. 4.1 (0, I, II, III, IV)"],["c_o","Коэффициент орографии co",1,"—",siteBase().oro&&siteBase().oro.on?"c0(z) — по прил. А.3, столбец I листа «qp» (входные oro_* ниже)":"рельеф не учитывается (п. 4.3.3; Φ < 0,05 или ровная местность)"],["k_I","Коэффициент турбулентности kI",1,"—","п. 4.4"],["rho_air","Плотность воздуха ρ",1.25,"кг/м³","НП РК"],
     ["cpi_p","cpi — внутреннее давление (избыточное)",cpiCalc().P,"—","п. 7.2.9: "+cpiCalc().txt],["cpi_n","cpi — внутреннее давление (разрежение)",cpiCalc().N,"—","п. 7.2.9(6)"],
-    ["corr_flag","Учитывать отсутствие корреляции (п. 7.2.2(3))",S.kCorr==="no"?"Нет":"Да","—","Да / Нет"],["cscd","Конструкционный коэффициент cs·cd",st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err?{f:"MAX(1,'cs_cd'!$B$"+CSCD_ROW+",'cs_cd'!$C$"+CSCD_ROW+")"}:Math.max(1,+(st.cscdV??1)),"—",st.cscd==="calc"?"прил. В — лист «cs_cd»; ":"раздел 6"],
+    ["corr_flag","Учитывать отсутствие корреляции (п. 7.2.2(3))",S.kCorr==="no"?"Нет":"Да","—","Да / Нет"],["cscd","Конструкционный коэффициент cs·cd",st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err?{f:"MAX(1,'cs_cd'!$B$"+CSCD_ROW+",'cs_cd'!$C$"+CSCD_ROW+")"}:Math.max(1,+(st.cscdV??1)),"—",st.cscd==="calc"?"прил. В — лист «cs_cd»; ":"раздел 6; в расчёт — не меньше 1"],
     ["sym_flag","Симметричное здание (ветер на "+symPairs().map(p=>p[1]).join(" и ")+" — зеркально "+symPairs().map(p=>p[0]).join(" и ")+")",symInfo().on?"Да":"Нет","—",symInfo().ok?"Да / Нет. «Да» — загружения только для осей "+symPairs().map(p=>p[0]).join(" и ")+"; оси "+symPairs().map(p=>p[1]).join(" и ")+" по зеркалу":"Нет: "+symInfo().why]];
   inp.push(["T_ret","Период повторяемости ветра T",+(st.period||50),"лет","п. 4.2, прим. 4: 50 лет — базовые значения (p = 0,02)"]);
   { const O=siteBase().oro; if(O&&O.on) inp.push(["oro_H","Орография: H — перепад высот",O.H,"м","прил. А.3, рис. "+(O.type==="hill"?"А.3 (холм, хребет)":"А.2 (скала, крутой склон)")],["oro_Lu","Орография: Lu — наветренный склон в плане",O.Lu,"м",""],["oro_Ld","Орография: Ld — подветренный склон в плане",O.Ld,"м",""],
       ["oro_x","Орография: x — от вершины (− наветренная сторона)",O.x,"м","ветвь формулы выбрана по знаку x и типу рельефа при выгрузке"],["oro_Phi","Орография: Φ = H/Lu",{f:"oro_H/oro_Lu"},"—",""],["oro_Le","Орография: Le (табл. А.2)",{f:`IF(oro_Phi<${NORMS.val("w.A.3").steep},oro_Lu,oro_H/${NORMS.val("w.A.3").steep})`},"м",""]); }
   inp.forEach(([n,lab,v,u,note],i)=>{ const r=i+3; I[r-1]=[cT(lab),typeof v==="number"?cN(v,XS.inp):v&&v.f?cF(v.f,XS.num3):cT(v,XS.inp),cT(u),cT(note)]; names[n]=Q("Исходные","$B$"+r); });
+  if(names.cscd) names.cscd="MAX(1,"+names.cscd+")"; // cs·cd < 1 не принимается — как в программе
   let r=inp.length+3;
   I[r-1]=[cT("Геометрия (из DXF, высоты от низа колонн)",XS.block)]; r++;
   I[r-1]=[cT("Корпус",XS.head),cT("Размеры в плане, м",XS.head),cT("Карниз / верх, м",XS.head),cT("Кровля",XS.head)]; r++;
@@ -1628,7 +1629,7 @@ async function readBook(u8){
   const combos=CB.slice(1).filter(r=>r.A&&typeof r.F==="number").map(r=>({n:r.F,tag:r.A,name:r.B,sc:r.C,cpi:r.D,col:COMB_SC.indexOf(r.C)*2+(String(r.D).includes("−")?1:0),
     desc:`Комбинация ${r.F}. ${r.B}; ${r.D}; кровля ${r.C} (F,G,H вар.${String(r.C)[0]}, I,J вар.${String(r.C)[2]})`})).sort((a,b)=>a.n-b.n);
   if(!combos.length) throw new Error("Файл не пересчитан. Откройте его в Excel, нажмите F9, сохраните и загрузите снова.");
-  const cscdRow=(IS||[]).find(r=>/cs·cd/.test(String(r.A||""))); const cscd=cscdRow?num(cscdRow.B):1;
+  const cscdRow=(IS||[]).find(r=>/cs·cd/.test(String(r.A||""))); const cscd=cscdRow?Math.max(1,num(cscdRow.B)):1;
   const zones=new Map();
   for(const r of ZN){ const key=String(r.M||""); if(!key.includes("§Z§")) continue; const [tc,code]=key.split("§Z§"); const [tag,col]=tc.split("#");
     let z=zones.get(tag+"|"+code); if(!z){ z={tag,code,surf:r.B,letter:r.C,ze:num(r.D),qp:num(r.E),cpe1:null,cpe2:null,k:num(r.G),qpzi:num(r.I),cscd,w:Array(8).fill(null),cpe:Array(8).fill(null)}; zones.set(tag+"|"+code,z); }
@@ -2537,7 +2538,7 @@ function siteIssues(){ const st=S.site||{}, zr=ZONES_RK.find(z=>z[0]===st.zone)|
   return zr[1]===0&&!(+String(st.vb0man??"").replace(",",".")>0)?[[1,"Площадка: не задана основная базовая скорость ветра vb,0 («"+(st.vb0man??"")+"») — при ручном вводе района укажите vb,0 > 0, м/с. Без неё нагрузки нулевые."]]:[]; }
 
 // ---- история правок (Ctrl+Z / Ctrl+Y)
-const DATA_KEYS=["title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","dome","src"];
+const DATA_KEYS=["otype","title","snow","posts","blocks","cases","site","ov","hstrip","hMode","ziMode","rule","kCorr","kDef","roundStep","cpe1","sym","frames","dome","src"];
 const HIST={u:[],r:[],last:null};
 function dataSnap(){ const o={}; DATA_KEYS.forEach(k=>o[k]=S[k]); return JSON.stringify(o); }
 function track(){ snowSt(); /* снег по умолчанию — до снимка, иначе первый вход в «Снег» даёт пустой шаг отмены */ const d=dataSnap(); if(HIST.last!=null&&d!==HIST.last){ projSave(); HIST.u.push([HIST.last,HIST.pid]); if(HIST.u.length>150) HIST.u.shift(); HIST.r=[]; } HIST.last=d; HIST.pid=S.pid; }
@@ -2553,7 +2554,7 @@ function viewTop(){
     <button class="b icon" data-act="undo" title="Отменить (Ctrl+Z)" ${HIST.u.length?"":"disabled"}>${IC("undo")}</button><button class="b icon" data-act="redo" title="Вернуть (Ctrl+Y)" ${HIST.r.length?"":"disabled"}>${IC("redo")}</button>
     <details class="menu"><summary class="b" role="button">${IC("folder")}<span class="lbl">Проект</span></summary><div class="pop">${projMenu()}
      <button class="b" data-act="saveJson">${IC("download")}Сохранить проект в файл</button><button class="b" data-act="openJson">${IC("folder_open")}Открыть проект…</button>
-     <button class="b" data-act="dxfIn">${IC("upload_file")}Загрузить план DXF…</button><button class="b" data-act="view" data-v="tpl">${IC("domain")}Новое здание из шаблона…</button></div></details>
+     <button class="b" data-act="dxfIn">${IC("upload_file")}Загрузить план DXF…</button><button class="b" data-act="view" data-v="tpl">${IC("domain")}Новое здание из шаблона…</button><button class="b" data-act="cadUi">${IC("grid_view")}Новый интерфейс (лента, 4 вида)</button></div></details>
     <details class="menu"><summary class="b" role="button">${IC("table_view")}<span class="lbl">Excel</span>${xl?`<span class="pill ${xl==="актуален"?"ok":"rv"}">${xl}</span>`:""}</summary><div class="pop">
      <button class="b" data-act="dlBook">${IC("download")}Скачать расчёт Excel (формулы)</button><button class="b" data-act="pickRes">${IC("fact_check")}Сверить с пересчитанным Excel…</button><button class="b" data-act="liraIn">${IC("fact_check")}Сверить с ЛИРА-САПР (.txt)…</button>${LIRA?`<button class="b" data-act="view" data-v="lira">${IC("table_view")}Результат сверки с ЛИРА</button>`:""}
 </div></details>
@@ -4551,5 +4552,6 @@ try{ render(); }catch(err){ // сохранённый проект не откр
   console.error(err); keepBak(); S=exampleState(); MEMO={key:null}; CALC={key:null,val:null}; SNOWC={key:null}; HIST.u=[]; HIST.r=[]; HIST.last=null; PREV=null; render();
   toast("Сохранённый проект не открылся (данные повреждены) — открыт пример. Копия прежних данных: "+KEY+".bak",true); }
 </script>
+<script src="cad.js"></script>
 </body>
 </html>
