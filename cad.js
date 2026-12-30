@@ -457,7 +457,7 @@ function renderCad(){
   initPZ(); save(); if(V3.tw!=null&&$("#v3")){ const tw=V3.tw; V3.tw=null; tween3d(tw); } }
 
 // масштаб и сдвиг — у каждого плоского вида свой
-function savePZCad(){ for(const [k,pz] of Object.entries(CAD.pz)){ try{ CAD.pzs[k]={z:pz.getZoom(),p:pz.getPan(),w:pz._w}; pz.destroy(); }catch(_){} } CAD.pz={}; PZ=null; }
+function savePZCad(){ for(const [k,pz] of Object.entries(CAD.pz)){ try{ CAD.pzs[pz._k||k]={z:pz.getZoom(),p:pz.getPan(),w:pz._w}; pz.destroy(); }catch(_){} } CAD.pz={}; PZ=null; }
 function initPZCad(){ if(!window.svgPanZoom) return;
   document.querySelectorAll(".vp .vc > svg").forEach(svg=>{ if(svg.id==="v3"||svg.id==="o3") return; const vk=svg.parentNode.dataset.vc;
     const k=vk+"|"+(S.mode||"")+"|"+svg.getAttribute("viewBox");
