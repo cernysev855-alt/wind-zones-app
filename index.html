@@ -4465,12 +4465,12 @@ function liraFind(o,list){
 const liraFp=(o,c,col)=>c.t==="col"?c.q[col]*WSIGN[c.side]:(col==null?c.q:c.q[col]);
 // разбор: совмещение, сопоставление загружений, расхождения
 function liraRun(){ const Lr=LIRA; Lr.err=null;
-  const PG=liraProg(); Lr.PG=PG; const F=Lr.fit||(Lr.fit=liraFit(Lr,PG));
+  const PG=liraProg(); Lr.PG=PG; const F=Lr.fit||(Lr.fit=typeof liraFit2==="function"?liraFit2(Lr,PG):liraFit(Lr,PG));
   // отметка низа колонн ЛИРА ↔ z = 0 программы: по низу стоек или по нулю ЛИРА — что даёт меньше расхождений
   if(Lr.dzSel!=null) F.dz=Lr.dzSel; else if(!F.dzDone){ F.dzDone=true; const c=[...new Set([F.dz,0])]; if(c.length>1){ let best=null;
     for(const dz of c){ F.dz=dz; const r=liraRun0(Lr,PG,F); const bad=r.reduce((a,x)=>a+(x.bad||0),0); if(!best||bad<best.bad) best={dz,bad}; } F.dz=best.dz; } F.dzCand=c; }
   Lr.cases=liraRun0(Lr,PG,F);
-  if(!Lr.cases.some(x=>x.kind!=="other")) Lr.err="В файле нет загружений с «ВЕТЕР» или «СНЕГ» в названии — сверять нечего.";
+  if(!Lr.cases.some(x=>x.kind!=="other")) Lr.err="В файле нет загружений с «ВЕТЕР» или «СНЕГ» в названии — сверять нечего. Их можно добавить ниже.";
   if(Lr.write==null) Lr.write=new Set(Lr.cases.filter(x=>x.bad).map(x=>x.lc)); }
 function liraRun0(Lr,PG,F){ Lr.recs=liraPrep(Lr,F);
   const G=Lr.KN, byLc=new Map(); Lr.recs.forEach(o=>{ (byLc.get(o.r.lc)||byLc.set(o.r.lc,[]).get(o.r.lc)).push(o); });
@@ -4507,7 +4507,8 @@ function liraElName(c){ const e=c.e; if(c.t==="col") return `${e.el} · ${String
 function viewLira(){ const Lr=LIRA; if(!Lr) return "";
   try{ if(!Lr.cases||Lr.key!==stateKey()+JSON.stringify(S.snow||null)){ if(Lr.key) Lr.fit=null; liraRun(); Lr.key=stateKey()+JSON.stringify(S.snow||null); } }catch(err){ console.error(err); Lr.err="Не удалось разобрать файл: "+(err.message||err); }
   const head=`<div class="row" style="justify-content:space-between"><h2>${IC("fact_check")} Сверка с ЛИРА-САПР: ${esc(Lr.name)}</h2><button class="b" data-act="liraClose">Закрыть</button></div>`;
-  if(Lr.err) return `<div class="card" style="border-color:var(--accent)">${head}<div class="msg err">${esc(Lr.err)}</div></div>`;
+  const addP=typeof liraAddPanel==="function"?liraAddPanel(Lr):"";
+  if(Lr.err) return `<div class="card" style="border-color:var(--accent)">${head}<div class="msg ${addP&&/нет загружений/i.test(Lr.err)?"":"err"}">${esc(Lr.err)}</div>${addP}</div>`;
   const F=Lr.fit, PG=Lr.PG, W=Lr.cases.filter(x=>x.kind!=="other"), O=Lr.cases.filter(x=>x.kind==="other");
   const tot=W.reduce((a,x)=>a+x.n,0), nm=W.reduce((a,x)=>a+x.nm,0), nb=W.reduce((a,x)=>a+x.bad,0);
   const opts=X=>{ let h=`<option value="">— не сверять</option>`;
@@ -4537,7 +4538,7 @@ function viewLira(){ const Lr=LIRA; if(!Lr) return "";
    <div class="row" style="gap:10px;margin:8px 0"><span class="pill ${nb?"rv":"ok"}">${nb?`Расходятся ${nb} нагрузок в ${W.filter(x=>x.bad).length} загружениях`:"Расхождений нет"}</span><span class="pill">сопоставлено ${nm} из ${tot} нагрузок ветра и снега</span>${O.length?`<span class="pill" title="${esc(O.map(x=>x.lc+". "+x.name).join("\n"))}">не сверяются: ${O.length} загруж. (вес, краны, аварийные…)</span>`:""}</div>
    <div class="tbl"><table><thead><tr><th class="num">№</th><th>Загружение ЛИРА</th><th>Сопоставлено с программой</th><th class="num">Пары</th><th>Итог</th><th class="num">max |Δ|, кН/м</th><th title="Переписать">Записать</th></tr></thead><tbody>${rows}</tbody></table></div>
    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="b p" data-act="liraWrite" ${nW?"":"disabled"}>${IC("download")}Скачать .txt с нагрузками программы (${nW} загруж.)</button><span class="hint">В отмеченных загружениях значения сопоставленных стержней заменяются расчётом программы. Остальное в файле — без изменений.</span></div>
-   ${det}</div>`; }
+   ${det}${addP}</div>`; }
 // новый .txt: правка документов 6 и 7 (только числа; байты остального файла не меняются)
 function liraWriteTxt(){ const Lr=LIRA, G=Lr.KN, nl=Lr.crlf?"\r\n":"\n";
   const V=new Map(Lr.V), L=Lr.L.map(r=>({...r})); let next=Math.max(0,...V.keys())+1; const reuse=new Map(); V.forEach((v,k)=>reuse.set(v.join(" "),k));
@@ -4559,6 +4560,7 @@ try{ render(); }catch(err){ // сохранённый проект не откр
   toast("Сохранённый проект не открылся (данные повреждены) — открыт пример. Копия прежних данных: "+KEY+".bak",true); }
 </script>
 <script src="opt.js"></script>
+<script src="lira_add.js"></script>
 <script src="cad.js"></script>
 </body>
 </html>
