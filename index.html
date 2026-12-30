@@ -1090,6 +1090,7 @@ function validateBlocks(){ const out=[];
     ["N","S","W","E"].forEach(sd=>{ const v=String(b["off"+sd]??"").trim(); if(v&&parseFloat(v.replace(",","."))<0) out.push([0,nm+"привязка стены «"+v+"» взята без минуса — стена смещается наружу"]);
       if(String(b["col"+sd]||"").trim()){ const wc=wallColsOf(d,sd); if(wc.bad.length) out.push([1,nm+"не удалось прочитать колонны стены: "+wc.bad.join("; ")]); if(wc.cols.length<2) out.push([1,nm+"укажите хотя бы две колонны стены"]); } });
   });
+  if((S.site||{}).cpi==="dom") out.push([0,"cpi «доминирующая сторона» (п. 7.2.9(3)–(5)): это особая расчётная ситуация; одно значение cpi = f·cpe принято для всех направлений ветра, хотя cpe стороны с проёмами меняется с направлением (наветренная +, подветренная и боковые −). Основной случай +0,2 / −0,3 при этом не считается — проверьте его отдельно."]);
   return out; }
 function parseSteps(str){ const t=String(str||"").trim(); if(!t) return {arr:[],mm:false,bad:false};
   const toks=/;/.test(t)?t.split(";"):t.split(/,\s+|\s+/); const arr=[]; let bad=false;
@@ -1441,7 +1442,7 @@ function buildBook(){
   const inp=[["v_b0","Основная базовая скорость ветра vb,0",vb0,"м/с","Ветровой район "+(st.zone||"III")+" (карта НП РК)"],["cdir","Коэффициент направления cdir",1,"—","НП РК, п. 4.2"],["cseason","Сезонный коэффициент cseason",1,"—","НП РК, п. 4.2"],
     ["terrain","Категория местности",cat,"—","табл. 4.1 (0, I, II, III, IV)"],["c_o","Коэффициент орографии co",1,"—",siteBase().oro&&siteBase().oro.on?"c0(z) — по прил. А.3, столбец I листа «qp» (входные oro_* ниже)":"рельеф не учитывается (п. 4.3.3; Φ < 0,05 или ровная местность)"],["k_I","Коэффициент турбулентности kI",1,"—","п. 4.4"],["rho_air","Плотность воздуха ρ",1.25,"кг/м³","НП РК"],
     ["cpi_p","cpi — внутреннее давление (избыточное)",cpiCalc().P,"—","п. 7.2.9: "+cpiCalc().txt],["cpi_n","cpi — внутреннее давление (разрежение)",cpiCalc().N,"—","п. 7.2.9(6)"],
-    ["corr_flag","Учитывать отсутствие корреляции (п. 7.2.2(3))",S.kCorr==="no"?"Нет":"Да","—","Да / Нет"],["cscd","Конструкционный коэффициент cs·cd",st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err?{f:"MAX('cs_cd'!$B$"+CSCD_ROW+",'cs_cd'!$C$"+CSCD_ROW+")"}:+(st.cscdV??1),"—",st.cscd==="calc"?"прил. В — лист «cs_cd»; ":"раздел 6"],
+    ["corr_flag","Учитывать отсутствие корреляции (п. 7.2.2(3))",S.kCorr==="no"?"Нет":"Да","—","Да / Нет"],["cscd","Конструкционный коэффициент cs·cd",st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err?{f:"MAX(1,'cs_cd'!$B$"+CSCD_ROW+",'cs_cd'!$C$"+CSCD_ROW+")"}:Math.max(1,+(st.cscdV??1)),"—",st.cscd==="calc"?"прил. В — лист «cs_cd»; ":"раздел 6"],
     ["sym_flag","Симметричное здание (ветер на "+symPairs().map(p=>p[1]).join(" и ")+" — зеркально "+symPairs().map(p=>p[0]).join(" и ")+")",symInfo().on?"Да":"Нет","—",symInfo().ok?"Да / Нет. «Да» — загружения только для осей "+symPairs().map(p=>p[0]).join(" и ")+"; оси "+symPairs().map(p=>p[1]).join(" и ")+" по зеркалу":"Нет: "+symInfo().why]];
   inp.push(["T_ret","Период повторяемости ветра T",+(st.period||50),"лет","п. 4.2, прим. 4: 50 лет — базовые значения (p = 0,02)"]);
   { const O=siteBase().oro; if(O&&O.on) inp.push(["oro_H","Орография: H — перепад высот",O.H,"м","прил. А.3, рис. "+(O.type==="hill"?"А.3 (холм, хребет)":"А.2 (скала, крутой склон)")],["oro_Lu","Орография: Lu — наветренный склон в плане",O.Lu,"м",""],["oro_Ld","Орография: Ld — подветренный склон в плане",O.Ld,"м",""],
@@ -1531,7 +1532,7 @@ function buildBook(){
       const cpe1Ref = S.cpe1!=="yes" ? null : z.wh!=null ? (z.letter==="D"?`'cpe'!$I$${wallRow(z.wh,z.wd,"")}`: z.letter==="E"?`'cpe'!$J$${wallRow(z.wh,z.wd,"")}`:`'cpe'!$C$${abc[z.letter]}`) : `'cpe'!$K$${roofRow(z,((z.grp===2?g2:g1)==="1")?0:1)}`;
       ZN.push([cT(z.code.replace(M.tag+".","")),cT(z.surf),cT(z.letter),cF(`'qp'!$B$${q}`),cF(`'qp'!$G$${q}`,XS.num3),cF(cpeRef,XS.num3),cF(kRef,XS.num3),cF(cpi),cF(`'qp'!$G$${qi}`,XS.num3),
         cF(`cscd*E${rr}*F${rr}*G${rr}`,XS.num3),cF(`J${rr}-I${rr}*H${rr}`,z.wh==null?XS.qR:XS.qW),cT(z.bounds||""),cT(M.tag+"#"+col+"§Z§"+z.code,XS.key),
-        ...(S.cpe1==="yes"?[cF(cpe1Ref,XS.num3),cF(`cscd*E${rr}*N${rr}-I${rr}*H${rr}`,XS.num3),cF(`cscd*E${rr}*F${rr}-I${rr}*H${rr}`,XS.num3)]:[])]);
+        ...(S.cpe1==="yes"?[cF(cpe1Ref,XS.num3),cF(`cscd*E${rr}*N${rr}*G${rr}-I${rr}*H${rr}`,XS.num3),cF(`cscd*E${rr}*F${rr}*G${rr}-I${rr}*H${rr}`,XS.num3)]:[])]);
       zoneAt[M.tag+"#"+col][z.code]=rr;
     }
     blocks.push({M,col,a,b:ZN.length});
@@ -1694,7 +1695,7 @@ function cscdCalc(){ const st=S.site||{}, K=siteBase(), P=NORMS.val("w.B"), B=al
   const dirs=[one("X",y1-y0,x1-x0),one("Y",x1-x0,y1-y0)];
   return {h,n1,dS,me,zs,al,Lz,c0,vm,Iv,dirs,v:Math.max(...dirs.map(d=>d.v))}; }
 function siteConsts(){ const st=S.site||{}, K=siteBase(), ci=cpiCalc();
-  let cscd=+(st.cscdV??1); if(st.cscd==="calc"){ const C=cscdCalc(); cscd=C&&!C.err?C.v:1; }
+  let cscd=+(st.cscdV??1); if(st.cscd==="calc"){ const C=cscdCalc(); cscd=C&&!C.err?C.v:1; } cscd=Math.max(1,isFinite(cscd)?cscd:1); // снижение нагрузки не принимаем: cs·cd ≥ 1
   return {...K, cpiP:ci.P, cpiN:ci.N, cscd, corr:S.kCorr!=="no"}; }
 function qpAt(K,z){ const zz=r3(z), c0=oroC0(K.oro,Math.max(zz,K.zmin)), l=Math.log(Math.max(zz,K.zmin)/K.z0), vm=K.kr*l*c0*K.vb, Iv=(K.kI??1)/(c0*l); return (1+(K.peak??7)*Iv)*0.5*K.rho*vm*vm/1000; }
 // табл. 7.1 по h/d (линейно между строками) и k по п. 7.2.2(3) — из базы норм
@@ -1722,7 +1723,7 @@ function zoneCalc(K,z,zi){
   const w=[],w1=[],w10=[],cpe=[],cpe1=[];
   for(let col=0;col<8;col++){ const sc=COMB_SC[col>>1], g=(z.grp===2?sc[2]:sc[0]), v=g==="1"?0:1, cpi=col%2?K.cpiN:K.cpiP;
     cpe[col]=cpeV[v]; cpe1[col]=cpe1V[v];
-    w[col]=K.cscd*qp*cpeV[v]*k-qpzi*cpi; w1[col]=K.cscd*qp*cpe1V[v]-qpzi*cpi; w10[col]=K.cscd*qp*cpeV[v]-qpzi*cpi; }
+    w[col]=K.cscd*qp*cpeV[v]*k-qpzi*cpi; w1[col]=K.cscd*qp*cpe1V[v]*k-qpzi*cpi; w10[col]=K.cscd*qp*cpeV[v]*k-qpzi*cpi; }
   return {qp,qpzi,k,hd,cpe,cpe1,w,w1,w10}; }
 const pickMax=a=>a.length===1?a[0]:(Math.max(...a)>=-Math.min(...a)?Math.max(...a):Math.min(...a));
 // грузовая площадь A и «расчётная ширина» F — как в ячейках листов
@@ -2725,7 +2726,7 @@ function oroHint(){ const O=siteBase().oro; if(!O) return `<div class="fhint ful
   const z=[2,5,10,20].map(z=>`${z} м — ${fmt(oroC0(O,z),3)}`).join("; ");
   return `<div class="fhint full">Φ = ${fmt(O.Phi,3)} (${O.Phi<0.3?"пологий":"крутой"}), Le = ${fmt(O.Le,1)} м; c0(z): ${z}. ${O.x<0?"Наветренный склон (ф. А.4)":O.type==="hill"?"Подветренный склон холма (ф. А.11)":"Подветренная сторона скалы (ф. А.7)"}.</div>`; }
 function cscdFields(st){ const C=cscdCalc(), dsO=NORMS.rows("w.T.F2").slice(0,3).map(([t,v])=>[String(v),t+" — "+fmt(v,2)]);
-  let res=""; if(C&&C.err) res=`<div class="msg warn full">${esc(C.err)}</div>`; else if(C) res=`<div class="fhint full">zs = ${fmt(C.zs,2)} м, L(zs) = ${fmt(C.Lz,1)} м, vm = ${fmt(C.vm,2)} м/с, Iv = ${fmt(C.Iv,3)}, n1 = ${fmt(C.n1,3)} Гц. ${C.dirs.map(d=>`Ветер по ${d.ax}: b = ${fmt(d.b,1)} м, B² = ${fmt(d.B2,3)}, R² = ${fmt(d.R2,3)}, δ = ${fmt(d.dl,3)}, kp = ${fmt(d.kp,2)}, cs = ${fmt(d.cs,3)}, cd = ${fmt(d.cd,3)} → <b>${fmt(d.v,3)}</b>`).join("; ")}. Принято cs·cd = <b>${fmt(C.v,3)}</b>${C.h<15?" (h < 15 м — по п. 6.2(1а) допускается 1,0)":""}.</div>`;
+  let res=""; if(C&&C.err) res=`<div class="msg warn full">${esc(C.err)}</div>`; else if(C) res=`<div class="fhint full">zs = ${fmt(C.zs,2)} м, L(zs) = ${fmt(C.Lz,1)} м, vm = ${fmt(C.vm,2)} м/с, Iv = ${fmt(C.Iv,3)}, n1 = ${fmt(C.n1,3)} Гц. ${C.dirs.map(d=>`Ветер по ${d.ax}: b = ${fmt(d.b,1)} м, B² = ${fmt(d.B2,3)}, R² = ${fmt(d.R2,3)}, δ = ${fmt(d.dl,3)}, kp = ${fmt(d.kp,2)}, cs = ${fmt(d.cs,3)}, cd = ${fmt(d.cd,3)} → <b>${fmt(d.v,3)}</b>`).join("; ")}. Принято cs·cd = <b>${fmt(Math.max(1,C.v),3)}</b>${C.v<1?" (по расчёту "+fmt(C.v,3)+" < 1 — снижение не учитывается)":""}${C.h<15?" (h < 15 м — по п. 6.2(1а) допускается 1,0)":""}.</div>`;
   return inp("n1, Гц (пусто — 46/h, ф. F.2)","site.cscdN1",st.cscdN1??"",{num:true})+sel("δs (табл. F.2)","site.cscdDs",String(st.cscdDs??0.05),dsO)+inp("me — масса на 1 м высоты, кг/м","site.cscdMe",st.cscdMe??50000,{num:true})+res; }
 // трение (п. 5.3(4), 7.5, табл. 7.10) по габариту здания: для каждого направления
 function frictionCalc(){ const B=allBlocks(); if(!B.length) return []; const K=siteConsts(), T=NORMS.get("w.T7.10"), cfr=nv((S.site||{}).fr??"0.04");
@@ -2773,7 +2774,8 @@ function sideWindCalc(){ const st=S.site;
     ${sel("Ограждение (п. 7.2.10, НП.2.6.5.2)","site.layer",st.layer||"one",LAYER_OPT,{full:true})}</div>${layerTable(st.layer)}</details>
    <details class="box more"><summary>Правила расчёта<span class="sv">cs·cd ${st.cscd==="calc"?"по прил. В":fmt(+(st.cscdV??1),2)}</span></summary><div class="fields">
     ${sel("cs·cd (разд. 6)","site.cscd",st.cscd==="calc"?"calc":"one",[["one","задать (1,0 по п. 6.2)"],["calc","рассчитать по прил. В"]])}
-    ${st.cscd==="calc"?"":inp("cs·cd","site.cscdV",st.cscdV??1,{num:true})}
+    ${st.cscd==="calc"?"":inp("cs·cd","site.cscdV",st.cscdV??1,{num:true,hint:"Принимается не меньше 1: снижение нагрузки за счёт cs·cd < 1 не учитывается"})}
+    ${st.cscd==="calc"&&cscdCalc()&&!cscdCalc().err&&cscdCalc().v<1?`<div class="fhint full">По прил. В cs·cd = ${fmt(cscdCalc().v,3)} &lt; 1 — в расчёт принят 1,0 (снижение не учитывается).</div>`:""}
     ${st.cscd==="calc"?cscdFields(st):""}
     ${sel("Размеры зон","roundStep",String(S.roundStep??0),[["0.5","вверх, шаг 0,5 м"],["0","без округления"]])}
     ${sel("cpe при A < 10 м² (рис. 7.2)","cpe1",S.cpe1||"yes",[["yes","между cpe,1 и cpe,10"],["no","всегда cpe,10"]],{full:true})}
@@ -3731,7 +3733,7 @@ function snowSchemes(){ const B=allBlocks(), steps=snowSteps(B), vals=snowValley
   if(steps.length) sch.push({id:"D",kind:"d",steps,name:"Снеговой мешок у перепада высот",short:"мешок у перепада"});
   const par=snowParapets(B); if(par.length) sch.push({id:"P",kind:"p",par,name:"Снег у парапетов (п. 6.2, рис. 6.1)",short:"у парапетов"});
   const obs=snowObs(B); if(obs.length) sch.push({id:"O",kind:"o",obs,name:"Снег у надстроек на кровле (п. 6.2, рис. 6.1)",short:"у надстроек"});
-  if(snowSt().adOn!=="no"&&snowSAd()>0) sch.filter(x=>x.kind==="u"||x.kind==="v"||x.kind==="d"||x.kind==="p"||x.kind==="o"||x.kind==="cyl").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Особая: чрезвычайный снегопад sAd — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"sAd: "+x.short}));
+  if(snowSt().adOn!=="no"&&snowSAd()>0) sch.filter(x=>x.kind==="u"||x.kind==="g"||x.kind==="v"||x.kind==="d"||x.kind==="p"||x.kind==="o"||x.kind==="cyl").forEach(x=>sch.push({...x,id:"A"+x.id,ad:true,name:"Особая: чрезвычайный снегопад sAd — "+x.name.charAt(0).toLowerCase()+x.name.slice(1)+" (ф. 5.2)",short:"sAd: "+x.short}));
   if(snowSt().acc!=="no") snowAccSchemes(B,vals,steps,par).forEach(x=>sch.push(x));
   sch.forEach((x,i)=>x.tag="S"+(i+1)); return sch; }
 // Приложение В — чрезвычайные (особые) наносы, НП.2.2.2: аварийное воздействие; s = μ·sk (ф. 5.3, без Ce и Ct); рядом на кровле снега нет (В.1(2))
