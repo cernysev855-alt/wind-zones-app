@@ -11,7 +11,7 @@
 // =====================================================================================
 (function(){
 const OPT={key:null,val:null};
-function optSt(){ if(!S.opt) S.opt={on:false,tol:0.05,base:"fix",el:true,fr:true,mode:"simple"}; if(!S.opt.mode) S.opt.mode="simple"; return S.opt; }
+function optSt(){ if(!S.opt) S.opt={on:false,tol:0.05,base:"fix",el:true,fr:true,mode:"norms"}; if(!S.opt.mode||S.opt.mode==="check") S.opt.mode="norms"; return S.opt; }
 window.optSt=optSt;
 
 // ---- плоская рама: жёсткость одна на все комбинации — LU один раз, нагрузок много
@@ -93,8 +93,11 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
         if(mx>0.03*s) reqs.push({w:nm+" max",ext:mx,sg:1,s,v,g:"fr"}); if(mn<-0.03*s) reqs.push({w:nm+" min",ext:mn,sg:-1,s,v,g:"fr"}); }); }); }); }
   // 3) жадное покрытие: каждое крайнее значение должно быть получено с точностью до tol·s
   const ok=r=>{ const set=new Set(); r.v.forEach((x,i)=>{ if(r.sg>0?x>=r.ext-tol*r.s:x<=r.ext+tol*r.s) set.add(i); }); return set; };
-  const RQ=reqs.map(r=>({...r,ok:ok(r)})); let left=RQ.slice(); const pick=[];
-  while(left.length){ const cnt=new Map(); left.forEach(r=>r.ok.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1))); let best=-1,bc=-1; cnt.forEach((c,i)=>{ if(c>bc||(c===bc&&i<best)){ bc=c; best=i; } }); if(best<0) break; pick.push(best); left=left.filter(r=>!r.ok.has(best)); }
+  // зеркальные направления симметричного здания: комбинация направления B эквивалентна той же комбинации направления A
+  const symTags={}; symDrop().forEach(id=>{ const c=S.cases.find(x=>x.id===id); if(!c) return; const mc=S.cases.find(x=>x.dir===({E:"W",W:"E",S:"N",N:"S"})[c.dir]); if(mc) symTags[caseTag(c)]=caseTag(mc); });
+  const mir=new Map(); C.forEach((cb,i)=>{ const mt=symTags[cb.tag]; if(!mt) return; const j=C.findIndex(x=>x.tag===mt&&x.sc===cb.sc&&x.cpi===cb.cpi); if(j>=0){ mir.set(i,j); } });
+  const RQ=reqs.map(r=>{ const o=ok(r); [...o].forEach(i=>{ if(mir.has(i)) o.add(mir.get(i)); }); return {...r,ok:o}; }); let left=RQ.slice(); const pick=[];
+  while(left.length){ const cnt=new Map(); left.forEach(r=>r.ok.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1))); let best=-1,bc=-1; cnt.forEach((c,i)=>{ if(mir.has(i)) return; if(c>bc||(c===bc&&i<best)){ bc=c; best=i; } }); if(best<0){ left=[]; break; } if(best<0) break; pick.push(best); left=left.filter(r=>!r.ok.has(best)); }
   // простое правило: симметричное направление — одно (наветренная сторона), по кровле — max отсос и max прижим
   let simple=null;
   if(st.mode==="simple"){ const drop=new Set(symDrop()); pick.length=0; simple={sym:[]};
@@ -104,15 +107,18 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
       const res=idx.map(i=>{ let r=0; R.zones.filter(z=>z.tag===tag&&area.has(z.zid)).forEach(z=>{ r+=(z.w[C[i].col]||0)*area.get(z.zid); }); return [i,r]; });
       const lo=res.reduce((a,b)=>b[1]<a[1]?b:a), hi=res.reduce((a,b)=>b[1]>a[1]?b:a); pick.push(lo[0]); if(hi[0]!==lo[0]) pick.push(hi[0]); }); }
   pick.sort((a,b)=>a-b); const keep=new Set(pick);
+  // покрытие: оставленные + зеркальные к ним (для симметричного здания)
+  const cover0=new Set(pick); mir.forEach((j,i)=>{ if(keep.has(j)) cover0.add(i); });
   // для каждой убранной комбинации: чем заменяется и насколько меняются усилия, где она была крайней
   const drop=C.map((cb,i)=>i).filter(i=>!keep.has(i)).map(i=>{ let worst=0, ww="", sim=new Map();
-    RQ.forEach(r=>{ const best=Math.max(...pick.map(j=>r.sg*r.v[j])), here=r.sg*r.v[i]; if(here>best+1e-9){ const d=(here-best)/r.s; if(d>worst){ worst=d; ww=r.w; } } });
+    RQ.forEach(r=>{ const best=Math.max(...[...cover0].map(j=>r.sg*r.v[j])), here=r.sg*r.v[i]; if(here>best+1e-9){ const d=(here-best)/r.s; if(d>worst){ worst=d; ww=r.w; } } });
     // ближайшая по нагрузкам комбинация из оставленных
     let near=pick[0], nd=Infinity; pick.forEach(j=>{ let d=0; RQ.forEach(r=>{ d=Math.max(d,Math.abs(r.v[i]-r.v[j])/r.s); }); if(d<nd){ nd=d; near=j; } });
-    return {i,cb:C[i],worst,ww,near:C[near],nd}; });
+    const why=mir.has(i)?"зеркальная к "+C[mir.get(i)].n+" (здание симметрично)"+(keep.has(mir.get(i))?"":", обе не дают крайних усилий"):nd<1e-6?"дублирует "+C[near].n:nd<=tol?"почти как "+C[near].n+" (нагрузки отличаются ≤ "+fmt(nd*100,1)+" %)":"не даёт крайних усилий (влияние ≤ "+fmt(worst*100,1)+" %)";
+    return {i,cb:C[i],worst,ww,near:mir.has(i)&&keep.has(mir.get(i))?C[mir.get(i)]:C[near],nd,why}; });
   const gov=pick.map(i=>{ const own=RQ.filter(r=>r.ok.has(i)&&[...r.ok].every(j=>j===i||!keep.has(j))); return {i,cb:C[i],n:own.length,ex:own.slice(0,3).map(r=>r.w)}; });
   // контроль: зеркальные комбинации отброшенного симметричного направления считаются покрытыми (элемент симметричен оставленному)
-  const cover=new Set(pick); if(simple&&simple.mirror) C.forEach((cb,i)=>{ const mt=simple.mirror[cb.tag]; if(mt&&pick.some(j=>C[j].tag===mt&&C[j].sc===cb.sc&&C[j].cpi===cb.cpi)) cover.add(i); });
+  const cover=new Set(pick); mir.forEach((j,i)=>{ if(keep.has(j)) cover.add(i); }); if(simple&&simple.mirror) C.forEach((cb,i)=>{ const mt=simple.mirror[cb.tag]; if(mt&&pick.some(j=>C[j].tag===mt&&C[j].sc===cb.sc&&C[j].cpi===cb.cpi)) cover.add(i); });
   let chk={worst:0,w:""}; RQ.forEach(r=>{ const best=Math.max(...[...cover].map(j=>r.sg*r.v[j])); const d=(r.sg*r.ext-best)/r.s; if(d>chk.worst) chk={worst:d,w:r.w}; });
   const val={keep:pick,keepSet:keep,drop,gov,reqN:RQ.length,frames:nFr,tol,n:C.length,mode:st.mode,simple,chk};
   OPT.key=key; OPT.val=val; return val; }
@@ -129,11 +135,12 @@ window.optPanel=function(){ const st=optSt(), A=optAnalyze(), C=calcAll().combos
   const d=cb=>`${cb.n} · ${esc(cb.tag)} ${cb.sc} ${cb.cpi}`;
   return `<div class="sec"><h3>Оптимизация загружений для ЛИРА</h3>
    <label class="f full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-path="opt.on" ${st.on?"checked":""} style="width:auto;min-height:0"> Выгружать сокращённый набор (DXF и таблицы): <b>${A.keep.length} из ${A.n}</b></label>
-   <div class="fields">${sel("Способ","opt.mode",st.mode,[["simple","Простое правило: max отсос и max прижим кровли, симметричное направление — одно"],["check","По усилиям: элементы и рамы с допуском"]],{full:true})}${sel("Допуск","opt.tol",String(st.tol),[["0.02","2 % — почти без потерь"],["0.05","5 % — рекомендуется"],["0.1","10 % — грубо"]])}${sel("Базы рам","opt.base",st.base,[["fix","жёсткие"],["pin","шарнирные"]])}</div>
+   <div class="fields">${sel("Способ","opt.mode",st.mode,[["norms","По нормам с отбором: дубли, зеркальные и похожие комбинации (рекомендуется)"],["simple","Упрощённо: max отсос и max прижим кровли на направление"]],{full:true})}${sel("Допуск","opt.tol",String(st.tol),[["0.02","2 % — почти без потерь"],["0.05","5 % — рекомендуется"],["0.1","10 % — грубо"]])}${sel("Базы рам","opt.base",st.base,[["fix","жёсткие"],["pin","шарнирные"]])}</div>
    ${A.mode==="simple"?`<div class="fhint">Для каждого направления оставлены две комбинации: с наибольшим отсосом кровли (суммарно по площади) и с наибольшим прижимом. Остальные дают на кровлю меньше. Стены от варианта кровли не зависят; наибольшее давление на наветренную стену и отсос с подветренной дают эти же две комбинации (cpi− и cpi+).${A.simple&&A.simple.sym.length?` Направления ${A.simple.sym.join(", ")} не выгружаются: здание симметрично, они повторяют противоположные.`:""}</div>
    <div class="msg ${A.chk.worst>A.tol?"warn":"ok"}">Контроль по усилиям в элементах и рамах: ${A.chk.worst>1e-4?`наибольшее занижение ${fmt(A.chk.worst*100,1)} % от наибольшего значения усилия — ${esc(A.chk.w)}`:"ни одно крайнее значение не теряется"}.</div>`:""}
+   ${A.mode==="norms"?`<div class="fhint">Комбинации строятся по нормам (табл. 7.4a прим. 1, п. 7.2.9 — все сочетания знаков и cpi). Затем отбрасываются: <b>дубли</b> — те же нагрузки; <b>зеркальные</b> — то же для симметричного здания с другой стороны; <b>похожие</b> — комбинации, без которых ни одна нагрузка на элемент и ни одно усилие M, N, Q в рамах каркаса не меняется больше чем на допуск. Оставлены только комбинации, которые дают хотя бы одно расчётное (крайнее) усилие.</div><div class="msg ${A.chk.worst>A.tol+1e-9?"warn":"ok"}">Контроль: ${A.chk.worst>1e-4?`наибольшее отличие от полного набора ${fmt(A.chk.worst*100,1)} % — ${esc(A.chk.w)}`:"все крайние усилия полного набора сохранены"}.</div>`:""}
    <div class="fhint">Проверено: ${A.reqN} крайних значений — нагрузки q на элементы${A.frames?` и усилия M, N, Q в ${A.frames} поперечных рамах`:""}. Комбинация убирается, если без неё ни одно из них не меняется больше чем на ${fmt(A.tol*100,0)} % от наибольшего значения этого усилия. Полный набор по нормам остаётся в Excel.</div>
-   ${A.drop.length?`<div class="tbl"><table><thead><tr><th>Убирается</th><th>Ближе всего к</th><th class="num">Макс. изменение</th></tr></thead><tbody>${A.drop.map(x=>`<tr><td class="mono">${d(x.cb)}</td><td class="mono">${d(x.near)}</td><td class="num" title="${esc(x.ww||"нигде не крайняя")}">${x.worst>0?fmt(x.worst*100,1)+" %":"0 %"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="msg ok">Все комбинации нужны: каждая даёт крайнее значение какого-то усилия.</div>`}
+   ${A.drop.length?`<div class="tbl"><table><thead><tr><th>Убирается</th><th>Почему</th><th>Заменяет</th><th class="num">Влияние на каркас</th></tr></thead><tbody>${A.drop.map(x=>`<tr><td class="mono">${d(x.cb)}</td><td>${esc(x.why||"")}</td><td class="mono">${d(x.near)}</td><td class="num" title="${esc(x.ww||"ни одно усилие не меняется")}">${x.worst>1e-4?"≤ "+fmt(x.worst*100,1)+" %":"0 %"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="msg ok">Все комбинации нужны: каждая даёт крайнее значение какого-то усилия.</div>`}
    <details><summary>Почему оставлены ${A.keep.length}</summary><ul class="lst">${A.gov.map(g=>`<li><b>${d(g.cb)}</b> — единственная даёт ${g.n} крайн. ${g.ex.length?"(напр.: "+g.ex.map(esc).join("; ")+")":""}</li>`).join("")}</ul></details>
    <div class="fhint">Модель рам упрощённая: однопролётная рама каждого корпуса по осям колонн, без связи с соседними корпусами; своды не проверяются. Решение об исключении загружений — за инженером.</div></div>`; };
 })();
