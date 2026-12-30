@@ -916,7 +916,10 @@ function roofZones(c,cl,pre,zones,ms){
   } else if(kind==="gable"){ if(theta===0){tab4(T74A,["F","G","H","I","J"]);tname="табл. 7.4a";} else {tab4(T74B,["F","G","H","I"]);tname="табл. 7.4b";} }
   else { if(theta===90){tab4(T73B,["Fup","Flow","G","H","I"]);tname="табл. 7.3b";} else {tab4(theta===0?T73A0:T73A180,["F","G","H"]);tname="табл. 7.3a θ="+theta+"°";} }
   // п. 7.2.7: пролёты за наветренным — cpe × ψmc (рис. 7.10), только при ветре поперёк коньков
-  const msOn=!!(ms&&ms.i>=2&&((kind==="gable"&&theta===0)||(kind==="mono"&&theta!==90))), msI=ms?{...ms,on:msOn}:null;
+  // рис. 7.10 c) с прим. 2 и п. 7.2.7(1)–(2): двускатные пролёты поперёк ветра — 1-й скат как односкатное покрытие (табл. 7.3a θ = 0°),
+  // далее разжелобки как корытообразное покрытие (табл. 7.4a при −α): 1-й разжелобок ×1, следующие и последний скат ×0,6; F, G, J — только у 1-го пролёта
+  const isC=!!(ms&&ms.cfg==="c"&&kind==="gable"&&theta===0);
+  const msOn=!isC&&!!(ms&&ms.i>=2&&((kind==="gable"&&theta===0)||(kind==="mono"&&theta!==90))), msI=ms?{...ms,on:msOn}:null;
   if(msOn){ const ps=v=>msPsi(ms,v); for(const L in rc) rc[L]={...rc[L],a10:rc[L].a10.map(ps),a1:rc[L].a1.map(ps)}; }
   const name=cl.map(x=>x.name).join(" + ");
   const uToS=(u0,u1)=> (dir==="W"||dir==="N") ? [a0+u0,a0+u1] : [a1-u1,a1-u0];
@@ -945,7 +948,17 @@ function roofZones(c,cl,pre,zones,ms){
       for(const [P,sg] of [[A,1],[Bf,-1]]){ const Lz=sg>0?H(P,1,-1,-e10):H(P,1,1,-b-e10), rest=sg>0?NH(P,1,-1,-e10):NH(P,1,1,-b-e10); put("L",Lz); put("M",H(rest,1,0,-e2)); put("N",NH(rest,1,0,-e2)); }
       const Ta=H(T2,0,1,-b/2), Tb=NH(T2,0,1,-b/2); put("J",H(Ta,1,1,-d-e10)); put("J",H(Tb,1,-1,b-d-e10)); put("I",NH(Ta,1,1,-d-e10)); put("I",NH(Tb,1,-1,b-d-e10)); }
     return {name,ck,kind,theta,tname,d,b,hR,ze,e,eAuto,eKey,alpha:f.alpha,roof:f.roof,hi:f.hi,ms:null,vlt:null}; }
-  if(kind==="vault"&&vlt){ add("A",0,d/4,0,b); add("B",d/4,3*d/4,0,b); add("C",3*d/4,d,0,b); }
+  if(isC){ const an=-Math.abs(f.alpha), mk=(T,a,k)=>({a10:[tintSS(T,a,k,1),tintSS(T,a,k+2,2)],a1:[tintSS(T,a,k+1,1),tintSS(T,a,k+3,2)],src:{T,k}});
+    const psi=k=>({...ms,on:true,cfg:"c",psiP:k,psiN:k,posAbs:null}), MS=MSPAN.c, k1=MS[0], kTr=n=>n<=1?(MS[1]??1):(MS[2]??0.6), kLast=MS[MS.length-1];
+    const put=(L,co,alpha,k,u0,u1,v0,v1,tn)=>{ u0=Math.max(0,u0);u1=Math.min(d,u1);v0=Math.max(0,v0);v1=Math.min(b,v1); if(u1-u0<1e-6||v1-v0<1e-6) return; cnt[L]=(cnt[L]||0)+1;
+      const [p0,p1]=uToS(u0,u1); let x0,x1,y0,y1; if(alongX){x0=p0;x1=p1;y0=c0+v0;y1=c0+v1;}else{y0=p0;y1=p1;x0=c0+v0;x1=c0+v1;}
+      zones.push({id:pre+"R"+ck+"|"+L+cnt[L],surf:"roof",letter:L,x0:r6(x0),x1:r6(x1),y0:r6(y0),y1:r6(y1),a10:co.a10.map(v=>v*k),a1:co.a1.map(v=>v*k),ze,roof:ck,where:"Кровля: "+name,src:co.src,alpha,rkind:kind,theta,tname:tn,ms:psi(k),vlt:null}); };
+    const last=ms.i===ms.n, t1="табл. 7.3a θ=0° (рис. 7.10 c, 1-й скат — односкатное)", t2="табл. 7.4a при α = "+fmt(an,1)+"° (рис. 7.10 c, разжелобок — корытообразное)";
+    if(ms.i===1){ const M={F:mk(T73A0,Math.abs(f.alpha),1),G:mk(T73A0,Math.abs(f.alpha),5),H:mk(T73A0,Math.abs(f.alpha),9)}, dep=Math.min(e10,d/2);
+      put("F",M.F,Math.abs(f.alpha),k1,0,dep,0,f4,t1); put("G",M.G,Math.abs(f.alpha),k1,0,dep,f4,b-f4,t1); put("F",M.F,Math.abs(f.alpha),k1,0,dep,b-f4,b,t1); put("H",M.H,Math.abs(f.alpha),k1,dep,d/2,0,b,t1); }
+    else put("I",mk(T74A,an,13),an,kTr(ms.i-1),0,d/2,0,b,t2);
+    put("H",mk(T74A,an,9),an,last?kLast:kTr(ms.i),d/2,d,0,b,t2); }
+  else if(kind==="vault"&&vlt){ add("A",0,d/4,0,b); add("B",d/4,3*d/4,0,b); add("C",3*d/4,d,0,b); }
   else if(msOn){ if(kind==="gable"){ add("H",0,d/2,0,b); add("I",d/2,d,0,b); } else add("H",0,d,0,b); } // F, G, J — только у наветренного пролёта
   else if(kind==="flat"||kind==="vault"){
     add("F",0,e10,0,f4); add("G",0,e10,f4,b-f4); add("F",0,e10,b-f4,b); add("H",e10,e2,0,b); add("I",Math.max(e2,e10),d,0,b);
@@ -1909,7 +1922,7 @@ function buildDxf(){
     const k=c>>1, g1=COMB_SC[k][0], g2=COMB_SC[k][2];
     for(const z of R.zones.filter(z=>z.tag===cb.tag)){
       const cpe=(z.letter==="I"||z.letter==="J")?(g2==="1"?z.cpe1:z.cpe2):(g1==="1"?z.cpe1:z.cpe2);
-      rowT([z.code.replace(cb.tag+".",""),String(z.surf).replace("Кровля: ","кр. ").slice(0,24),z.letter,fmt(z.ze),fmt(z.qp),fmt(cpe),fmt(z.k),c%2?"-0,3":"+0,2",fmt(z.qpzi),qtxt(z.w[c],String(z.surf).startsWith("Кровля"))],520);
+      rowT([z.code.replace(cb.tag+".",""),String(z.surf).replace("Кровля: ","кр. ").slice(0,24),z.letter,fmt(z.ze),fmt(z.qp),fmt(cpe),fmt(z.k),(v=>(v>0?"+":"")+fmt(v,2))(c%2?siteConsts().cpiN:siteConsts().cpiP),fmt(z.qpzi),qtxt(z.w[c],String(z.surf).startsWith("Кровля"))],520);
     }
     // ---- таблица нагрузок на колонны (кН/м по участкам высоты)
     let tabBottom=OY;
@@ -3750,11 +3763,14 @@ function snowParapets(B){ const sk=snowSk(); return B.filter(b=>b.roof==="flat"&
 function snowCyl(b){ const V=vaultGeo(b); if(!V) return null; const P=NORMS.val("s.5.3.5"), half=Math.min(V.s/2,V.R*Math.sin(P.beta*Math.PI/180));
   return {V,ls:2*half,mu3:Math.min(P.mu3max,P.mu3a+P.mu3b*V.f/V.s),P}; }
 function snowMu(sc,b,x,y){ if(sc.acc) return snowMuAcc(sc,b,x,y);
-  const cy=snowCyl(b); if(cy){ const u=(cy.V.ax==="X"?y:x)-cy.V.c, L=cy.ls; if(Math.abs(u)>L/2+1e-9) return 0;
-    if(sc.kind!=="cyl"||sc.b.id!==b.id) return cy.P.mu1;
-    const t=(u+L/2)/L*(sc.flip?-1:1)+(sc.flip?1:0), tri=q=>Math.max(0,1-Math.abs(q-0.25)/0.25); // t: 0…1 поперёк свода
-    return t<0.5?cy.P.lowSide*cy.mu3*tri(t):cy.mu3*tri(t-0.5); }
-  let m=mu1(roofA(b));
+  const cy=snowCyl(b); let m;
+  if(cy){ const u=(cy.V.ax==="X"?y:x)-cy.V.c, L=cy.ls;
+    if(Math.abs(u)>L/2+1e-9) m=0; // уклон свода > 60° — снега нет (рис. 5.6)
+    else if(sc.kind!=="cyl"||sc.b.id!==b.id) m=cy.P.mu1;
+    else { const t=(u+L/2)/L*(sc.flip?-1:1)+(sc.flip?1:0), tri=q=>Math.max(0,1-Math.abs(q-0.25)/0.25); // t: 0…1 поперёк свода
+      return t<0.5?cy.P.lowSide*cy.mu3*tri(t):cy.mu3*tri(t-0.5); } }
+  else m=mu1(roofA(b));
+  const mBase=m; // свод как нижняя кровля: мешок у перепада / парапета / надстройки накладывается и на него
   if(sc.kind==="g"&&sc.b.id===b.id){ const first=b.roof==="gableX"?y<(b.ry[0]+b.ry[1])/2:x<(b.rx[0]+b.rx[1])/2; if((sc.half==="1")===first) m*=0.5; }
   if(sc.kind==="v"){ const v=sc.v; const side=b.id===v.P.id?-1:b.id===v.Q.id?1:0; // P — до грани, Q — после
     if(side){ const along=v.ns?x:y, across=v.ns?y:x; if(along>=v.ov[0]-1e-6&&along<=v.ov[1]+1e-6){ const d=side*(across-v.edge), Ls=side<0?v.lP:v.lQ;
@@ -3764,7 +3780,7 @@ function snowMu(sc,b,x,y){ if(sc.acc) return snowMuAcc(sc,b,x,y);
   if(sc.kind==="p") for(const pp of sc.par){ if(pp.b.id!==b.id) continue; const d=Math.min(x-b.x,b.x+b.Lx-x,y-b.y,b.y+b.Ly-y);
     if(d>=-1e-6&&d<pp.ls) m=Math.max(m,pp.mu2-(pp.mu2-NORMS.val("s.6.2").mu1)*Math.max(0,d)/pp.ls); }
   if(sc.kind==="d") for(const st of sc.steps){ if(st.L.id!==b.id) continue; const along=(st.sd==="N"||st.sd==="S")?x:y; if(along<st.ov[0]-1e-6||along>st.ov[1]+1e-6) continue;
-    const d=st.sd==="N"?y-st.edge:st.sd==="S"?st.edge-y:st.sd==="W"?x-st.edge:st.edge-x; if(d>=-1e-6&&d<st.ls){ m=Math.max(m,st.mu2-(st.mu2-mu1(roofA(b)))*d/st.ls); } }
+    const d=st.sd==="N"?y-st.edge:st.sd==="S"?st.edge-y:st.sd==="W"?x-st.edge:st.edge-x; if(d>=-1e-6&&d<st.ls){ m=Math.max(m,st.mu2-(st.mu2-mBase)*d/st.ls); } }
   return m; }
 const snowS=(sc,b,x,y)=>snowMu(sc,b,x,y)*(sc.acc?1:(+snowSt().Ce||1)*(+snowSt().Ct||1))*(sc.ad?snowSAd():sc.acc?snowSk50():snowSk());
 // особые наносы: треугольник от μ у разжелобка / стены / парапета до 0 на длине ls; вне наноса снега нет
@@ -3801,6 +3817,7 @@ function snowAll(){ const key=stateKey()+JSON.stringify(S.snow||null); if(SNOWC.
 function curSnow(){ const A=snowAll(); if(!A.schemes[S.snowSc|0]) S.snowSc=0; return A.schemes[S.snowSc|0]; }
 function snowColor(s){ const sc=SNOWC.val&&(SNOWC.val.schemes[S.snowSc|0]||SNOWC.val.schemes[0]), lo=sc?sc.smin:0, hi=sc?sc.smax:1, t=hi-lo<0.005?0.45:Math.max(0,Math.min(1,(s-lo)/(hi-lo))); return `hsl(${205-25*t} ${55+30*t}% ${93-45*t}%)`; }
 // ---- план: заливка кровли по s (полосы с одинаковым значением объединяются), прогоны, подписи
+const snowBaseS=(sc,A)=>(sc.acc?1:A.Ce*A.Ct)*(sc.ad?A.sAd:sc.acc?A.sk50:A.sk); // s при μ = 1 для схемы (основная, sAd, прил. В)
 function snowPlanSVG(){ const sc=curSnow(), A=snowAll(), B=allBlocks(); let base=planSVG(null); base=base.replace(/<text[^>]*fill="var\(--muted\)">[^<]*<\/text>/g,"");
   const g=geomOf(B), M0=Math.max(g.x1-g.x0,g.y1-g.y0), fs=M0*0.021; let ov="";
   for(const b of B){ const nx=Math.max(4,Math.round(b.Lx/(M0/60))), ny=Math.max(4,Math.round(b.Ly/(M0/60))), dx=b.Lx/nx, dy=b.Ly/ny;
@@ -3815,11 +3832,11 @@ function snowPlanSVG(){ const sc=curSnow(), A=snowAll(), B=allBlocks(); let base
     parts.forEach(([x,y])=>{ const s=snowS(sc,b,x,y), m=snowMu(sc,b,x,y); lab+=`<text x="${x}" y="${y}" font-size="${fs*1.05}" text-anchor="middle" dominant-baseline="middle" fill="#0d2440" font-weight="600" pointer-events="none">s = ${fmt(s)}<tspan x="${x}" dy="1.25em" font-size="${fs*0.8}" font-weight="400">μ = ${fmt(m)}</tspan></text>`; }); }
   if(sc.acc) snowAccLabels(sc).forEach(([x,y,t1,t2])=>{ lab+=`<text x="${x}" y="${y}" font-size="${fs*0.9}" text-anchor="middle" dominant-baseline="middle" fill="#7a1010" font-weight="600" pointer-events="none" stroke="#fff" stroke-width="${fs*0.12}" paint-order="stroke">${t1}<tspan x="${x}" dy="1.25em" font-weight="400" font-size="${fs*0.78}">${t2}</tspan></text>`; });
   if(sc.kind==="p") sc.par.forEach(pp=>{ const b=pp.b, x=b.x+b.Lx/2, y=b.y+Math.min(pp.ls,b.Ly/2)*0.5;
-    lab+=`<text x="${x}" y="${y}" font-size="${fs*0.9}" text-anchor="middle" dominant-baseline="middle" fill="#0d2440" font-weight="600" pointer-events="none" stroke="#fff" stroke-width="${fs*0.12}" paint-order="stroke">у парапета: μ2 = ${fmt(pp.mu2)}, s = ${fmt(pp.mu2*A.Ce*A.Ct*A.sk)} кПа<tspan x="${x}" dy="1.25em" font-weight="400" font-size="${fs*0.78}">hп = ${fmt(pp.h)} м, ls = ${fmt(pp.ls)} м, далее μ1 = 0,8</tspan></text>`; });
-  if(sc.kind==="v"){ const v=sc.v, m=(v.ov[0]+v.ov[1])/2, [x,y]=v.ns?[m,v.edge]:[v.edge,m], s2=v.mu2*A.Ce*A.Ct*A.sk;
+    lab+=`<text x="${x}" y="${y}" font-size="${fs*0.9}" text-anchor="middle" dominant-baseline="middle" fill="#0d2440" font-weight="600" pointer-events="none" stroke="#fff" stroke-width="${fs*0.12}" paint-order="stroke">у парапета: μ2 = ${fmt(pp.mu2)}, s = ${fmt(pp.mu2*snowBaseS(sc,A))} кПа<tspan x="${x}" dy="1.25em" font-weight="400" font-size="${fs*0.78}">hп = ${fmt(pp.h)} м, ls = ${fmt(pp.ls)} м, далее μ1 = 0,8</tspan></text>`; });
+  if(sc.kind==="v"){ const v=sc.v, m=(v.ov[0]+v.ov[1])/2, [x,y]=v.ns?[m,v.edge]:[v.edge,m], s2=v.mu2*snowBaseS(sc,A);
     lab+=`<text x="${x}" y="${y}" font-size="${fs*0.95}" text-anchor="middle" dominant-baseline="middle" fill="#0d2440" font-weight="600" pointer-events="none" stroke="#fff" stroke-width="${fs*0.12}" paint-order="stroke">ендова: μ2 = ${fmt(v.mu2)}, s = ${fmt(s2)} кПа<tspan x="${x}" dy="1.25em" font-weight="400" font-size="${fs*0.8}">ᾱ = ${fmt(v.am,1)}°, к конькам — μ1</tspan></text>`; }
   if(sc.kind==="d") sc.steps.forEach(st=>{ const ns=st.sd==="N"||st.sd==="S", m=(st.ov[0]+st.ov[1])/2, inw=st.sd==="N"||st.sd==="W"?1:-1, d=Math.min(st.ls,st.b2)*0.25;
-    const [x,y]=ns?[m,st.edge+inw*d]:[st.edge+inw*d,m]; const s2=st.mu2*A.Ce*A.Ct*A.sk; const far=Math.min(st.ls,st.b2)-1e-3, sFar=snowS(sc,st.L,...(ns?[m,st.edge+inw*far]:[st.edge+inw*far,m]));
+    const [x,y]=ns?[m,st.edge+inw*d]:[st.edge+inw*d,m]; const s2=st.mu2*snowBaseS(sc,A); const far=Math.min(st.ls,st.b2)-1e-3, sFar=snowS(sc,st.L,...(ns?[m,st.edge+inw*far]:[st.edge+inw*far,m]));
     lab+=`<text x="${x}" y="${y}" font-size="${fs*0.95}" text-anchor="middle" dominant-baseline="middle" fill="#0d2440" font-weight="600" pointer-events="none">мешок: μ2 = ${fmt(st.mu2)}, s = ${fmt(s2)} кПа<tspan x="${x}" dy="1.25em" font-weight="400" font-size="${fs*0.8}">ls = ${fmt(st.ls,1)} м, h = ${fmt(st.h,2)} м · ${st.trunc?"у края":"на ls"}: s = ${fmt(sFar)}</tspan></text>`;
     const [x1,y1,x2,y2]=ns?[st.ov[0],st.edge+inw*st.ls,st.ov[1],st.edge+inw*st.ls]:[st.edge+inw*st.ls,st.ov[0],st.edge+inw*st.ls,st.ov[1]];
     if(st.ls<st.b2) lab+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0d2440" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`; });
@@ -3848,12 +3865,12 @@ function snowCard(){ const A=snowAll(), sc=curSnow();
      <dl><dt>Ширина в плане</dt><dd>${fmt(o.Bp,3)} м</dd><dt>q = s · b</dt><dd>${fmt(best.r.s)} · ${fmt(o.Bp,3)}</dd></dl>
      <table><thead><tr><th>Схема</th><th class="num">s, кПа</th><th class="num">q, кН/м</th></tr></thead><tbody>${rows.map(({x,r})=>`<tr class="${x===sc?"sel":""}"><td>${esc(x.tag)} ${esc(x.short)}</td><td class="num">${fmt(r.s)}${r.var?"*":""}</td><td class="num">${fmt(r.q)}</td></tr>`).join("")}</tbody></table>
      <div class="fhint">* — s меняется по длине пролёта (мешок): принято наибольшее.</div></aside>`; }
-  if(!S.snowPt) return ""; const [bid,x,y]=S.snowPt.split("|"); const b=blockOf(bid); if(!b) return ""; const m=snowMu(sc,b,+x,+y), s=m*A.Ce*A.Ct*A.sk;
+  if(!S.snowPt) return ""; const [bid,x,y]=S.snowPt.split("|"); const b=blockOf(bid); if(!b) return ""; const m=snowMu(sc,b,+x,+y), s=snowS(sc,b,+x,+y);
   const st=sc.kind==="d"?sc.steps.find(t=>t.L.id===b.id):null;
   return `<aside class="zcard"><div class="zstrip" style="background:${snowColor(s,A.smaxAll)}"></div><button class="b ghost icon zx" data-act="closeCard" title="Закрыть (Esc)">✕</button><h3>Снег · ${esc(b.name)}</h3><div class="hint">${esc(sc.tag)} — ${esc(sc.name)}</div>
    <div class="big"><b style="color:hsl(205 70% 40%)">${fmt(s)}</b><span>s, кПа — на горизонтальную проекцию</span></div>
-   <dl><dt>μ</dt><dd>${fmt(m,3)}</dd><dt>Ce · Ct</dt><dd>${fmt(A.Ce)} · ${fmt(A.Ct)}</dd><dt>sk</dt><dd>${fmt(A.sk)} кПа</dd><dt>Кровля</dt><dd>${esc(ROOF_RU[b.roof])}${b.roof!=="flat"?", α "+fmt(roofA(b),1)+"°":""}</dd><dt>μ1(α)</dt><dd>${fmt(mu1(roofA(b)))}</dd></dl>
-   <div class="fhint">s = μ · Ce · Ct · sk (п. 5.2(3)a). μ1 — табл. 5.2.</div>
+   <dl><dt>μ</dt><dd>${fmt(m,3)}</dd>${sc.acc?"":`<dt>Ce · Ct</dt><dd>${fmt(A.Ce)} · ${fmt(A.Ct)}</dd>`}<dt>${sc.ad?"sAd":"sk"}</dt><dd>${fmt(sc.ad?A.sAd:sc.acc?A.sk50:A.sk)} кПа</dd><dt>Кровля</dt><dd>${esc(ROOF_RU[b.roof])}${b.roof!=="flat"?", α "+fmt(roofA(b),1)+"°":""}</dd><dt>μ1(α)</dt><dd>${fmt(mu1(roofA(b)))}</dd></dl>
+   <div class="fhint">${sc.acc?"s = μ · sk (п. 5.2(3)c, ф. 5.3, прил. В)":sc.ad?"s = μ · Ce · Ct · sAd (п. 5.2(3)b, ф. 5.2)":"s = μ · Ce · Ct · sk (п. 5.2(3)a, ф. 5.1)"}. μ1 — табл. 5.2.</div>
    ${sc.kind==="p"&&sc.par.some(pp=>pp.b.id===b.id)?(()=>{ const pp=sc.par.find(q=>q.b.id===b.id); return `<details open><summary>Снег у парапета — п. 6.2, рис. 6.1</summary><dl style="margin-top:6px"><dt>h (парапет)</dt><dd>${fmt(pp.h)} м</dd><dt>μ2 = γh/sk</dt><dd>${fmt(2*pp.h/snowSk(),3)} → ${fmt(pp.mu2,3)} (0,8 ≤ μ2 ≤ 2,0, ф. 6.2*)</dd><dt>ls = 2h</dt><dd>${fmt(pp.ls)} м (5 ≤ ls ≤ 15 м)</dd><dt>μ1</dt><dd>0,8</dd></dl></details>`; })():""}
    ${sc.kind==="v"&&(sc.v.P.id===b.id||sc.v.Q.id===b.id)?`<details open><summary>Ендова — п. 5.3.4, рис. 5.4 (ii)</summary><dl style="margin-top:6px"><dt>α1 / α2</dt><dd>${fmt(sc.v.aP,1)}° / ${fmt(sc.v.aQ,1)}°</dd><dt>ᾱ = (α1+α2)/2</dt><dd>${fmt(sc.v.am,1)}°</dd><dt>μ2(ᾱ)</dt><dd>${fmt(sc.v.mu2,3)} (табл. 5.2)</dd><dt>от ендовы к коньку</dt><dd>μ2 → μ1 линейно</dd></dl></details>`:""}
    ${st?`<details open><summary>Мешок у перепада — п. 5.3.6</summary><dl style="margin-top:6px"><dt>h</dt><dd>${fmt(st.h,3)} м</dd><dt>b1 / b2</dt><dd>${fmt(st.b1,2)} / ${fmt(st.b2,2)} м</dd><dt>μw = (b1+b2)/2h</dt><dd>${fmt(st.muwRaw,3)} → ${fmt(st.muw,3)}</dd><dt>γh/sk</dt><dd>${fmt(st.muwLim,2)}</dd><dt>μs</dt><dd>${fmt(st.mus,3)}</dd><dt>μ2 = μs + μw</dt><dd>${fmt(st.mu2,3)}</dd><dt>ls = 2h (5…15)</dt><dd>${fmt(st.ls,2)} м${st.trunc?" > b2":""}</dd></dl><div class="fhint">0,8 ≤ μw ≤ 4,0; γ = 2 кН/м³.${st.trunc?" Нижняя кровля короче ls — мешок обрезан у её края.":""}</div></details>`:""}</aside>`; }
@@ -3893,7 +3910,7 @@ function buildPostsDxf(){ const P=postsSt(), D=DxfW(), M=1000, gap=5000, TH=500;
       panel(w+8000,h+4000,(x,y)=>{ title(x,y+h+600,p.name+` — навес (${R.duo?"двускатный":"односкатный"}, α = ${fmt(R.a)}°, φ = ${fmt(R.phi,2)})`,`qp(h) = ${fmt(R.qp,3)} кПа; cf = ${fmt(R.cfMax,2)} / ${fmt(R.cfMin,2)}; F = ${fmt(R.Fmax,1)} / ${fmt(R.Fmin,1)} кН (табл. 7.6–7.8)`);
         const x0=x+2500; zfill(x0,y,x0+w,y+h,""); zfill(x0,y+h-eb,x0+w,y+h,"B"); zfill(x0,y,x0+w,y+eb,"B"); zfill(x0,y+eb,x0+ed,y+h-eb,"C"); zfill(x0+w-ed,y+eb,x0+w,y+h-eb,"C"); D.text("ZONES",x0+w/2,y+h/2+TH*2,TH*1.2,"A",1,2);
         if(R.duo) zfill(x0+w/2-ed,y+eb,x0+w/2+ed,y+h-eb,"D"); arrow(x0-2200,y+h/2,x0-200,y+h/2);
-        R.zones.forEach((z,i)=>D.text("LOADS",x0+w+600,y+h-i*900-TH,TH,`${z}: cp,net = ${fmt(R.cpMax[i],2)} / ${fmt(R.cpMin[i],2)}; p = ${fmt(R.K.cscd*R.qp*R.cpMax[i],3)} / ${fmt(R.K.cscd*R.qp*R.cpMin[i],3)} кПа`)); }); return; }
+        R.zones.forEach((z,i)=>D.text("LOADS",x0+w+600,y+h-i*900-TH,TH,`${z}: cp,net = ${fmt(R.cpMax[i],2)} / ${fmt(R.cpMin[i],2)}; p = ${fmt(R.qp*R.cpMax[i],3)} / ${fmt(R.qp*R.cpMin[i],3)} кПа`)); }); return; }
     const R=objCalc(p); if(R.err) return;
     if(p.kind==="fwall"){ const sc=Math.min(1,30000/(R.l*M)), w=R.l*M*sc, h=R.h*M*sc;
       panel(w+3000,h+5000,(x,y)=>{ title(x,y+h+600,p.name+` — ${p.wtype==="parapet"?"парапет":"стена"} ${fmt(R.l)}×${fmt(R.h)} м`,`w = qp(ze)·cp,net, qp = ${fmt(R.qp,3)} кПа, ze = ${fmt(R.ze,2)} м; табл. 7.9${R.psiS!==1?", ψs = "+fmt(R.psiS,3):""}`);
@@ -3912,7 +3929,7 @@ function buildPostsDxf(){ const P=postsSt(), D=DxfW(), M=1000, gap=5000, TH=500;
 function buildSnowDxf(){ const A=snowAll(), B=allBlocks(), g=geomOf(B), D=DxfW(), M=1000; let ext=[Infinity,Infinity,-Infinity,-Infinity]; const X=(x,y)=>{ext[0]=Math.min(ext[0],x);ext[1]=Math.min(ext[1],y);ext[2]=Math.max(ext[2],x);ext[3]=Math.max(ext[3],y);};
   const W=(g.x1-g.x0)*M, H=(g.y1-g.y0)*M, gap=40000;
   A.schemes.forEach((sc,si)=>{ const OX=(si%2)*(W+gap+60000), OY=-Math.floor(si/2)*(H+gap+30000); const P=(x,y)=>[OX+(x-g.x0)*M,OY-(y-g.y0)*M];
-    D.text("TITLE",OX,OY+9000,1600,`${sc.tag}. Снег: ${sc.name}`); D.text("TITLE",OX,OY+6500,900,`s = μ·Ce·Ct·sk; sk = ${fmt(A.sk)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)} (СП РК EN 1991-1-3, НП РК). q на прогонах — кН/м, вниз.`);
+    D.text("TITLE",OX,OY+9000,1600,`${sc.tag}. Снег: ${sc.name}`); D.text("TITLE",OX,OY+6500,900,(sc.acc?`s = μ·sk (особая ситуация, прил. В, ф. 5.3); sk = ${fmt(A.sk50)} кПа`:sc.ad?`s = μ·Ce·Ct·sAd (ф. 5.2, чрезвычайный снегопад); sAd = ${fmt(A.sAd)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`:`s = μ·Ce·Ct·sk; sk = ${fmt(A.sk)} кПа, Ce = ${fmt(A.Ce)}, Ct = ${fmt(A.Ct)}`)+" (СП РК EN 1991-1-3, НП РК). q на прогонах — кН/м, вниз.");
     const O=DxfOcc();
     // оси — один раз на лист, марки над планом и слева от него (как в DXF ветра), а не внутри соседних корпусов
     const [gx0,gy0]=P(g.x0,g.y0), [gx1,gy1]=P(g.x1,g.y1), seenX=new Set(), seenY=new Set();
@@ -3940,14 +3957,14 @@ function buildSnowDxf(){ const A=snowAll(), B=allBlocks(), g=geomOf(B), D=DxfW()
       lines.forEach((t,i)=>D.text("LOADS",k[0],k[1]+H/2-h/2-i*h*1.5,h,t,1,2)); };
     if(sc.acc) snowAccLabels(sc).forEach(([x,y,t1,t2,bx])=>{ const a=P(bx[0],bx[1]), c=P(bx[2],bx[3]); place([t1,t2],Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1]),1000); });
     if(sc.kind==="p") sc.par.forEach(pp=>{ const b=pp.b, L=Math.min(pp.ls,b.Lx/2,b.Ly/2), c=[P(b.x+L,b.y+L),P(b.x+b.Lx-L,b.y+L),P(b.x+b.Lx-L,b.y+b.Ly-L),P(b.x+L,b.y+b.Ly-L)]; for(let k=0;k<4;k++) D.line("ZONES",...c[k],...c[(k+1)%4],"DASHED");
-      const xs=c.map(p=>p[0]), ys=c.map(p=>p[1]); place([`У парапета (п. 6.2): μ2 = ${fmt(pp.mu2)}, s = ${fmt(pp.mu2*A.Ce*A.Ct*A.sk)} кПа`,`hп = ${fmt(pp.h)} м, ls = ${fmt(pp.ls)} м, внутри — μ1 = 0,8`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); });
+      const xs=c.map(p=>p[0]), ys=c.map(p=>p[1]); place([`У парапета (п. 6.2): μ2 = ${fmt(pp.mu2)}, s = ${fmt(pp.mu2*snowBaseS(sc,A))} кПа`,`hп = ${fmt(pp.h)} м, ls = ${fmt(pp.ls)} м, внутри — μ1 = 0,8`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); });
     if(sc.kind==="v"){ const v=sc.v, c=[[v.ov[0],-v.lP],[v.ov[1],-v.lP],[v.ov[1],v.lQ],[v.ov[0],v.lQ]].map(([u,d])=>v.ns?P(u,v.edge+d):P(v.edge+d,u)); for(let k=0;k<4;k++) D.line("ZONES",...c[k],...c[(k+1)%4],"DASHED");
       const e2=[[v.ov[0],0],[v.ov[1],0]].map(([u,d])=>v.ns?P(u,v.edge+d):P(v.edge+d,u)); D.line("ZONES",...e2[0],...e2[1]); const xs=c.map(p=>p[0]), ys=c.map(p=>p[1]);
-      place([`Ендова (п. 5.3.4): μ2 = ${fmt(v.mu2)}, s = ${fmt(v.mu2*A.Ce*A.Ct*A.sk)} кПа`,`ᾱ = ${fmt(v.am,1)}°, к конькам — до μ1`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); }
+      place([`Ендова (п. 5.3.4): μ2 = ${fmt(v.mu2)}, s = ${fmt(v.mu2*snowBaseS(sc,A))} кПа`,`ᾱ = ${fmt(v.am,1)}°, к конькам — до μ1`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); }
     if(sc.kind==="d") sc.steps.forEach(st=>{ const ns=st.sd==="N"||st.sd==="S", inw=st.sd==="N"||st.sd==="W"?1:-1, L=Math.min(st.ls,st.b2);
       const c=[[st.ov[0],0],[st.ov[1],0],[st.ov[1],L],[st.ov[0],L]].map(([u,d])=>ns?P(u,st.edge+inw*d):P(st.edge+inw*d,u)); for(let k=0;k<4;k++) D.line("ZONES",...c[k],...c[(k+1)%4],"DASHED");
       const xs=c.map(p=>p[0]), ys=c.map(p=>p[1]);
-      place([`Мешок: μ2 = ${fmt(st.mu2)}, s = ${fmt(st.mu2*A.Ce*A.Ct*A.sk)} кПа у стены`,`ls = ${fmt(st.ls,1)} м, h = ${fmt(st.h,2)} м${st.trunc?", обрезан у края (b2 < ls)":""}`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); });
+      place([`Мешок: μ2 = ${fmt(st.mu2)}, s = ${fmt(st.mu2*snowBaseS(sc,A))} кПа у стены`,`ls = ${fmt(st.ls,1)} м, h = ${fmt(st.h,2)} м${st.trunc?", обрезан у края (b2 < ls)":""}`],Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1000); });
     // s по корпусам/скатам; нижняя кровля с мешком подписана подписью мешка (как на экране)
     for(const b of B){ if(sc.kind==="d"&&sc.steps.some(t=>t.L.id===b.id)) continue;
       const cyp=snowCyl(b), V=cyp&&cyp.V, halves=V?[[V.c-cyp.ls/2,V.c],[V.c,V.c+cyp.ls/2]]:null;
@@ -3994,7 +4011,7 @@ function postLam(l,b,round){ const T=NORMS.val("w.T7.16"), [a,c]=round?T.round:T
 // рис. 7.23: cf,0 прямоугольного сечения с острыми углами по d/b
 function cfRect(db){ const r=NORMS.rows("w.F7.23").find(q=>db<=q[1])||NORMS.rows("w.F7.23").slice(-1)[0]; return r[4]!=null?r[4]:r[2]*Math.log(db)+r[3]; }
 // рис. 7.28: cf,0 кругового цилиндра по Re и k/b
-function cfPipe(Re,kb){ const P=NORMS.val("w.F7.28"); if(Re<P.ReLow) return P.cfLow; const drop=P.a/Math.pow(Re/1e6,P.b), rough=P.cfLow+P.c*Math.log10(10*kb)/(1+P.d*Math.log10(Re/1e6)); return Math.min(P.cfLow,Math.max(P.cfMin,drop,rough)); }
+function cfPipe(Re,kb){ const P=NORMS.val("w.F7.28"); kb=Math.max(kb||0,1e-5); if(Re<P.ReLow) return P.cfLow; const drop=P.a/Math.pow(Re/1e6,P.b), rough=P.cfLow+P.c*Math.log10(10*kb)/(1+P.d*Math.log10(Re/1e6)); return Math.min(P.cfLow,Math.max(P.cfMin,drop,rough)); }
 function postDims(p){ // ширина b поперёк ветра и глубина d вдоль ветра, м — для ветра по X и по Y
   const mm=v=>(+v||0)/1000, r90=String(p.rot)==="90";
   if(p.sec==="pipe"||p.sec==="poly") return {X:{b:mm(p.D),d:mm(p.D)},Y:{b:mm(p.D),d:mm(p.D)}};
@@ -4011,12 +4028,12 @@ function postCalc(p){ const K=siteConsts(), H=+p.H||0, z0=+p.z0||0, D=postDims(p
     else if(p.sec==="cust"){ cf0=+(dn==="X"?p.cfX:p.cfY)||0; note="cf,0 задан вручную"; }
     else if(lat){ if(p.latT==="plane"){ cf0=cfLatPlane(phi); note=`плоская решётка: cf,0 по рис. 7.33 при φ = ${fmt(phi,2)}; Aref = φ·d·l (ф. 7.26, 7.27); ψλ — по b = d и φ (рис. 7.36)`; }
       else { cf0=+(dn==="X"?p.lcfX:p.lcfY)||0; note=`пространственная решётка: cf,0 задан по рис. ${p.latT==="spaceR"?"7.35":"7.34"}; Aref = φ·d·l; ψλ — по b = d и φ (рис. 7.36)`; } }
-    else if(p.sec==="poly"){ cf0=null; note=`многоугольник, ${p.pn||8} граней: cf,0 по табл. 7.11 (b — описанная окружность); λ — как для сечений с острыми кромками`; }
+    else if(p.sec==="poly"){ cf0=null; note=`многоугольник, ${p.pn||8} граней: cf,0 по табл. 7.11 (b — описанная окружность; Re = b·vm(ze)/ν по сноске 1 к табл. 7.11); λ — как для сечений с острыми кромками`; }
     else if(!round){ cf0=NORMS.val("w.7.7"); note="cf,0 = 2,0 — элементы с острыми кромками (п. 7.7, прим. 1)"; }
     // участки по высоте; ze — верх участка над землёй (п. 7.6(2), 7.7(3), 7.9.2(5))
     const st=+p.seg>0?+p.seg:H, n=Math.max(1,Math.min(200,Math.ceil(H/st-1e-9))), segs=[];
     for(let i=0;i<n;i++){ const a=i*st, e=Math.min(H,(i+1)*st), ze=z0+e, qp=qpAt(K,ze); let c0=cf0, Re=null;
-      if(round||p.sec==="poly"){ const v=Math.sqrt(2*qp*1000/K.rho); Re=b*v/NORMS.val("w.F7.28").nu; c0=p.sec==="poly"?cfPoly(p,Re,b):cfPipe(Re,(+p.k||0)/1000/b); }
+      if(round||p.sec==="poly"){ const v=p.sec==="poly"?vmAt(K,ze):Math.sqrt(2*qp*1000/K.rho); Re=b*v/NORMS.val("w.F7.28").nu; c0=p.sec==="poly"?cfPoly(p,Re,b):cfPipe(Re,(+p.k||0)/1000/b); }
       const cf=c0*psiR*psiL*kap, q=K.cscd*cf*qp*bq; segs.push({a,e,ze,qp,cf0:c0,Re,cf,q}); }
     if(round) note=`cf,0 по рис. 7.28: Re = b·v(ze)/ν, v = √(2qp/ρ), k/b = ${fmt((+p.k||0)/1000/b,6)}${kap!==1?`; в ряду: a/b = ${fmt(nv(p.rowAB),2)} → κ = ${fmt(kap,3)} (табл. 7.14)`:""}`;
     const F=segs.reduce((s,g)=>s+g.q*(g.e-g.a),0), M=segs.reduce((s,g)=>s+g.q*(g.e-g.a)*(g.a+g.e)/2,0);
@@ -4201,15 +4218,15 @@ function objCalc(p){ const K=siteConsts(), o={p,K,err:null,warn:""};
     if(!(b>0&&d>0&&L>0&&ze>0)) return {...o,err:"Задайте ширину b, высоту d, пролёт L и высоту ze."};
     const d1=Math.max(0,nv(p.d1)||0), add={none:0,open1:V.open,open2:2*V.open,closed1:d1,closed2:2*d1,both1:2*V.open,both2:4*V.open}[p.prot]??0;
     const dtot0=d+add, dTr=p.traffic==="road"?d+V.trafficRoad:p.traffic==="rail"?d+V.trafficRail:0, dtot=Math.max(dtot0,dTr);
-    const solidProt=p.prot&&p.prot!=="none"&&!/^open/.test(p.prot)&&p.prot!=="both1"&&p.prot!=="both2"||p.traffic!=="none";
-    const curve=solidProt?"b":"a", bd=b/dtot, bd0=b/dtot0, cf0f=x=>p.cfm==="1.3"?V.cfDefault:NORMS.lin(C[curve],Math.max(0.5,x));
+    const solidProt=p.prot&&p.prot!=="none"&&!/^open/.test(p.prot)&&p.prot!=="both1"&&p.prot!=="both2";
+    const curve=solidProt?"b":"a", bd=b/dtot, bd0=b/dtot0, cf0f=(x,cv)=>p.cfm==="1.3"?V.cfDefault:NORMS.lin(C[cv],Math.max(0.5,x));
     const red=Math.min(V.webRedMax,V.webRed*Math.max(0,nv(p.web)||0)), inc=Math.min(V.slopeIncMax,V.slopeInc*Math.max(0,nv(p.cross)||0));
-    const qp=qpAt(K,ze), mk=(dt,x)=>{ const c0=cf0f(x), cfx=c0*(1-red)*(1+inc), A=dt*L; return {dt,bd:x,cf0:c0,cfx,A,F:cfx*qp*A}; };
-    const gen=mk(dtot0,bd0), genT=p.traffic!=="none"?mk(dtot,bd):null;
+    const qp=qpAt(K,ze), mk=(dt,x,cv)=>{ const c0=cf0f(x,cv), cfx=c0*(1-red)*(1+inc), A=dt*L; return {dt,bd:x,cf0:c0,cfx,A,F:cfx*qp*A}; };
+    const gen=mk(dtot0,bd0,curve), genT=p.traffic!=="none"?mk(dtot,bd,"b"):null;
     const Cof=x=>{ const xx=Math.min(4,Math.max(0.5,x)), c20=NORMS.lin(C.C20,xx), c50=NORMS.lin(C.C50,xx), zz=Math.min(50,Math.max(20,ze)); return c20+(c50-c20)*(zz-20)/30; };
     const qb=0.5*K.rho*K.vb*K.vb/1000, simp={C:Cof(bd0),A:gen.A}; simp.F=qb*simp.C*simp.A;
     let simpT=null, trf=null; if(p.traffic!=="none"){ const v0=p.traffic==="road"?V.vb0Road:V.vb0Rail, k=Math.min(1,v0/K.vb0), qT=qpAt({...K,vb:K.vb*k},ze);
-      simpT={C:Cof(bd),A:genT.A,v0}; simpT.F=0.5*K.rho*Math.pow(K.vb*k,2)/1000*simpT.C*simpT.A; trf={v0,k,qT,F:genT.cfx*qT*genT.A}; }
+      simpT={C:Cof(bd),A:genT.A,v0}; simpT.F=0.5*K.rho*Math.pow(K.vb*k,2)/1000*simpT.C*simpT.A; trf={v0,k,qT,F:genT.cfx*qT*genT.A}; genT.qp=qT; genT.F=trf.F; }
     const Az=b*L, Fz=V.cfz*qp*Az, yk=p.btype==="truss"?V.yTruss:V.yFull, Fmax=Math.max(gen.F,genT?genT.F:0);
     if(L>V.spanDyn) o.warn="Пролёт > 200 м — по НП.2.8.2.1 нужна оценка динамической реакции (частное решение); расчёт ниже — статический, cs·cd = 1."; else if(nv(p.cross)>0&&red>0) o.warn="";
     return {...o,b,d,L,ze,qp,dtot0,dtot,dTr,add,curve,red,inc,gen,genT,simp,simpT,trf,Az,Fz,e:V.ez*b,yk,Fy:yk*Fmax,Fmax,qb}; }
@@ -4247,10 +4264,10 @@ function objBody(p){ const R=objCalc(p); if(R.err) return `<div class="card"><di
       <text x="${x0+R.b*sw/2}" y="${yb+16}" text-anchor="middle" font-size="12">b = ${fmt(R.b,2)} м</text><text x="${x0+R.b*sw+6}" y="${yb-R.dtot*sw/2}" font-size="12">dtot = ${fmt(R.dtot,2)} м</text><text x="10" y="${yb-R.dtot*sw/2-8}" font-size="11">x</text></svg>`;
     return head("пролётное строение","Раздел 8 и НП.2.8: Fx = cf,x·qp(ze)·Aref,x (общий метод, cs·cd = 1 по 8.2 прим. 2), Fw = ½ρvb²·C·Aref,x (упрощённый, табл. 8.2), Fz = ±0,9·qp·b·L с эксцентриситетом b/4, Fy = "+(R.yk*100)+" % Fx (НП.2.8.3.5). Опоры моста — режим «Стойки» (НП.2.9.1.1).")+svg
       +kv([[fmt(R.qp,3),"qp(ze), кПа"],[fmt(R.Fmax,1),"Fx, кН"],["±"+fmt(R.Fz,1),"Fz, кН"],[fmt(R.Fy,1),"Fy, кН"]])
-      +`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Общий метод (8.3.1)</th><th class="num">dtot, м</th><th class="num">b/dtot</th><th class="num">cfx,0</th><th class="num">cf,x</th><th class="num">Aref,x, м²</th><th class="num">Fx, кН</th></tr></thead><tbody>${rw("без движения",g)}${gT?rw("с полосой движения "+(R.dTr-R.d)+" м",gT):""}</tbody></table></div>
+      +`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Общий метод (8.3.1)</th><th class="num">dtot, м</th><th class="num">b/dtot</th><th class="num">cfx,0</th><th class="num">cf,x</th><th class="num">Aref,x, м²</th><th class="num">Fx, кН</th></tr></thead><tbody>${rw("без движения",g)}${gT?rw("с полосой движения "+(R.dTr-R.d)+" м, v*b,0",gT):""}</tbody></table></div>
       <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Упрощённый метод (8.3.2)</th><th class="num">C (табл. 8.2)</th><th class="num">Aref,x, м²</th><th class="num">Fw, кН</th></tr></thead><tbody><tr><td>vb = ${fmt(R.K.vb,1)} м/с</td><td class="num">${fmt(R.simp.C,3)}</td><td class="num">${fmt(R.simp.A,1)}</td><td class="num"><b>${fmt(R.simp.F,1)}</b></td></tr>${R.simpT?`<tr><td>с движением, v*b,0 = ${R.simpT.v0} м/с</td><td class="num">${fmt(R.simpT.C,3)}</td><td class="num">${fmt(R.simpT.A,1)}</td><td class="num"><b>${fmt(R.simpT.F,1)}</b></td></tr>`:""}</tbody></table></div>
       ${R.trf?`<div class="hint" style="margin-top:6px">Сопутствующее воздействие ветра при движении (8.1(4), (5)): vb,0 заменяется на v*b,0 = ${R.trf.v0} м/с → qp = ${fmt(R.trf.qT,3)} кПа, F*w = ${fmt(R.trf.F,1)} кН (общий метод). Применять в сочетаниях с транспортной нагрузкой.</div>`:""}
-      <div class="hint" style="margin-top:6px">cfx,0 — ${p.cfm==="1.3"?"1,3 (прим. 2 к 8.3.1)":"рис. 8.3, кривая "+(R.curve==="b"?"«с парапетом / шумозащитной стенкой / движением» (до 1,0)":"«строительство или открытые парапеты» (до 1,3)")}; наклон стенки — ×${fmt(1-R.red,3)}, поперечный уклон — ×${fmt(1+R.inc,3)}. По НП.2.8.3.2 снижение за наклон стенки к упрощённому Fw не применяется. dtot = d + ${fmt(R.add,2)} м по табл. 8.1${R.dTr?"; с движением — не менее d + "+(R.dTr-R.d)+" м":""}. Aref,z = b·L = ${fmt(R.Az,1)} м², e = b/4 = ${fmt(R.e,2)} м. Пролёт < 200 м — динамический расчёт обычно не требуется (НП.2.8.2.1).</div></div>`; }
+      <div class="hint" style="margin-top:6px">cfx,0 — ${p.cfm==="1.3"?"1,3 (прим. 2 к 8.3.1)":"рис. 8.3, кривая "+(R.curve==="b"?"«с парапетом / шумозащитной стенкой / движением» (до 1,0)":"«строительство или открытые парапеты» (до 1,3)")+(R.genT?"; с полосой движения — кривая «с движением» (до 1,0)":"")}; наклон стенки — ×${fmt(1-R.red,3)}, поперечный уклон — ×${fmt(1+R.inc,3)}. По НП.2.8.3.2 снижение за наклон стенки к упрощённому Fw не применяется. dtot = d + ${fmt(R.add,2)} м по табл. 8.1${R.dTr?"; с движением — не менее d + "+(R.dTr-R.d)+" м":""}. Aref,z = b·L = ${fmt(R.Az,1)} м², e = b/4 = ${fmt(R.e,2)} м. Пролёт < 200 м — динамический расчёт обычно не требуется (НП.2.8.2.1).</div></div>`; }
   if(p.kind==="sign") return head("рекламный щит","п. 7.4.3, ф. (7.7), (7.8), рис. 7.21: Fw = cs·cd·cf·qp(ze)·Aref, cf = 1,8; сила по нормали к щиту в центре на высоте zg + h/2, с эксцентриситетом e = 0,25b (НП.2.7.2.1).")
       +kv([[fmt(R.ze,2),"ze = zg + h/2, м"],[fmt(R.qp,3),"qp(ze), кПа"],[fmt(R.A,2),"Aref = b·h, м²"],[fmt(R.F,2),"Fw, кН"],[fmt(R.e,2),"e, м"],[fmt(R.F*R.e,2),"крутящий момент Fw·e, кН·м"]])+`<div class="hint" style="margin-top:6px">Проверить потерю устойчивости от дивергенции и срывного флаттера (п. 7.4.3(4)).</div></div>`;
   if(p.kind==="sphere") return head("сфера","п. 7.10, рис. 7.30, ф. (7.22)–(7.24): Fx = cs·cd·cf,x·qp(ze)·Aref по ветру, Fz — вертикальная (вверх).")
@@ -4266,7 +4283,7 @@ function objSheet(qpRow){ const O=(Array.isArray(S.posts)?S.posts:[]).filter(q=>
     if(p.kind==="sign") add("щит, cf",c.cf,c.A,"п. 7.4.3; e = 0,25b = "+fmt(c.e,2)+" м");
     if(p.kind==="sphere"){ add("по ветру, cf,x",c.cfx,c.A,"рис. 7.30, Re = "+fmt(c.Re,0)); add("вертикально, cf,z",c.cfz,c.A,"ф. (7.22)"); }
     if(p.kind==="flag") c.cases.forEach(k=>add(k.t,k.cf,k.A,"табл. 7.15"));
-    if(p.kind==="bridge"){ add("Fx общий метод, cf,x; dtot = "+fmt(c.gen.dt,2)+" м",c.gen.cfx,c.gen.A,"8.3.1, рис. 8.3, табл. 8.1",false,true); if(c.genT) add("Fx с полосой движения, dtot = "+fmt(c.genT.dt,2)+" м",c.genT.cfx,c.genT.A,"8.3.1(5)",false,true);
+    if(p.kind==="bridge"){ add("Fx общий метод, cf,x; dtot = "+fmt(c.gen.dt,2)+" м",c.gen.cfx,c.gen.A,"8.3.1, рис. 8.3, табл. 8.1",false,true); if(c.genT) add("Fx с полосой движения, dtot = "+fmt(c.genT.dt,2)+" м, при v*b,0 = "+c.trf.v0+" м/с: коэф. = cf,x·(v*b,0/vb,0)²",c.genT.cfx*c.trf.k*c.trf.k,c.genT.A,"8.3.1(5), 8.1(4), НП.2.8.1.3–4",false,true);
       add("Fz вверх/вниз, cf,z = ±0,9, Aref,z = b·L",0.9,c.Az,"8.3.3, НП.2.8.3.4; e = b/4 = "+fmt(c.e,2)+" м",false,true);
       { const r=R.length+1; R.push([cT(p.name),cT("Fy продольная = "+(c.yk*100)+" % max Fx"),null,null,cN(c.yk,XS.num3),null,null,cF(`E${r}*MAX(${c.genT?`H${r-3},H${r-2}`:`H${r-2}`})`,XS.num3),cT("НП.2.8.3.5")]); }
       { const r=R.length+1; R.push([cT(p.name),cT("Fw упрощённый метод: ½ρvb²·C·Aref (C — табл. 8.2)"),cN(c.ze),null,cN(c.simp.C,XS.num3),cN(c.simp.A,XS.num3),null,cF(`q_b*E${r}*F${r}`,XS.num3),cT("8.3.2, ф. (8.2)")]); } }
