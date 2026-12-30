@@ -96,7 +96,16 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
   // зеркальные направления симметричного здания: комбинация направления B эквивалентна той же комбинации направления A
   const symTags={}; symDrop().forEach(id=>{ const c=S.cases.find(x=>x.id===id); if(!c) return; const mc=S.cases.find(x=>x.dir===({E:"W",W:"E",S:"N",N:"S"})[c.dir]); if(mc) symTags[caseTag(c)]=caseTag(mc); });
   const mir=new Map(); C.forEach((cb,i)=>{ const mt=symTags[cb.tag]; if(!mt) return; const j=C.findIndex(x=>x.tag===mt&&x.sc===cb.sc&&x.cpi===cb.cpi); if(j>=0){ mir.set(i,j); } });
-  const RQ=reqs.map(r=>{ const o=ok(r); [...o].forEach(i=>{ if(mir.has(i)) o.add(mir.get(i)); }); return {...r,ok:o}; }); let left=RQ.slice(); const pick=[];
+  const RQ=reqs.map(r=>{ const o=ok(r); [...o].forEach(i=>{ if(mir.has(i)) o.add(mir.get(i)); }); return {...r,ok:o}; });
+  // ОТБОР — по нагрузкам на поверхности (зоны стен и кровли) каждого направления:
+  // комбинация не нужна, если в каждой зоне её давление того же знака и не больше, чем у оставленных (огибающая по зонам)
+  const ZQ=[]; const byTagI={}; C.forEach((cb,i)=>(byTagI[cb.tag]=byTagI[cb.tag]||[]).push(i));
+  Object.entries(byTagI).forEach(([tag,idx])=>{ const rows=R.zones.filter(z=>z.tag===tag); const mx=Math.max(1e-9,...rows.flatMap(z=>idx.map(i=>Math.abs(z.w[C[i].col]||0)))), e=tol*mx;
+    rows.forEach(z=>{ const v=idx.map(i=>z.w[C[i].col]||0), hi=Math.max(...v), lo=Math.min(...v), nm=`${tag}: ${z.surf}, зона ${z.letter}`;
+      if(hi>e) ZQ.push({w:nm+" — давление",ok:new Set(idx.filter((i,k)=>v[k]>=hi-e))}); if(lo<-e) ZQ.push({w:nm+" — отсос",ok:new Set(idx.filter((i,k)=>v[k]<=lo+e))}); }); });
+  ZQ.forEach(r=>[...r.ok].forEach(i=>{ if(mir.has(i)) r.ok.add(mir.get(i)); }));
+  const force=new Set((st.keep||[]).map(n=>C.findIndex(c=>c.n===n)).filter(i=>i>=0));
+  let left=ZQ.filter(r=>![...r.ok].some(i=>force.has(i))); const pick=[...force];
   while(left.length){ const cnt=new Map(); left.forEach(r=>r.ok.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1))); let best=-1,bc=-1; cnt.forEach((c,i)=>{ if(mir.has(i)) return; if(c>bc||(c===bc&&i<best)){ bc=c; best=i; } }); if(best<0){ left=[]; break; } if(best<0) break; pick.push(best); left=left.filter(r=>!r.ok.has(best)); }
   const simple=null;
   pick.sort((a,b)=>a-b); const keep=new Set(pick);
@@ -107,17 +116,23 @@ function optAnalyze(){ const st=optSt(), key=stateKey()+JSON.stringify([st.tol,s
     RQ.forEach(r=>{ const best=Math.max(...[...cover0].map(j=>r.sg*r.v[j])), here=r.sg*r.v[i]; if(here>best+1e-9){ const d=(here-best)/r.s; if(d>worst){ worst=d; ww=r.w; } } });
     // ближайшая по нагрузкам комбинация из оставленных
     let near=pick[0], nd=Infinity; pick.forEach(j=>{ let d=0; RQ.forEach(r=>{ d=Math.max(d,Math.abs(r.v[i]-r.v[j])/r.s); }); if(d<nd){ nd=d; near=j; } });
-    const why=mir.has(i)?"зеркальная к "+C[mir.get(i)].n+" (здание симметрично)"+(keep.has(mir.get(i))?"":", обе не дают крайних усилий"):nd<1e-6?"дублирует "+C[near].n:nd<=tol?"почти как "+C[near].n+" (нагрузки отличаются ≤ "+fmt(nd*100,1)+" %)":"не даёт крайних усилий (влияние ≤ "+fmt(worst*100,1)+" %)";
+    const zr=R.zones.filter(z=>z.tag===C[i].tag), same=j=>zr.every(z=>Math.abs((z.w[C[i].col]||0)-(z.w[C[j].col]||0))<1e-9);
+    const dup=pick.find(j=>C[j].tag===C[i].tag&&same(j));
+    const mxT=Math.max(1e-9,...zr.flatMap(z=>C.filter(c=>c.tag===C[i].tag).map(c=>Math.abs(z.w[c.col]||0)))), eT=tol*mxT, cv=new Set();
+    zr.forEach(z=>{ const v=z.w[C[i].col]||0; if(Math.abs(v)<=eT) return; const j=pick.filter(j=>C[j].tag===C[i].tag).find(j=>{ const u=z.w[C[j].col]||0; return Math.sign(u)===Math.sign(v)&&Math.abs(u)>=Math.abs(v)-eT; }); if(j!=null) cv.add(C[j].n); });
+    const why=mir.has(i)?"зеркальная к "+C[mir.get(i)].n+" (здание симметрично)":dup!=null?"дублирует "+C[dup].n:"в каждой зоне давление и отсос не больше, чем в комбинациях "+[...cv].sort((a,b)=>a-b).join(" и ");
     return {i,cb:C[i],worst,ww,near:mir.has(i)&&keep.has(mir.get(i))?C[mir.get(i)]:C[near],nd,why}; });
-  const gov=pick.map(i=>{ const own=RQ.filter(r=>r.ok.has(i)&&[...r.ok].every(j=>j===i||!keep.has(j))); return {i,cb:C[i],n:own.length,ex:own.slice(0,3).map(r=>r.w)}; });
+  const gov=pick.map(i=>{ const own=ZQ.filter(r=>r.ok.has(i)&&[...r.ok].every(j=>j===i||!keep.has(j))); return {i,cb:C[i],n:own.length,ex:own.slice(0,3).map(r=>r.w)}; });
   // контроль: зеркальные комбинации отброшенного симметричного направления считаются покрытыми (элемент симметричен оставленному)
   const cover=new Set(pick); mir.forEach((j,i)=>{ if(keep.has(j)) cover.add(i); }); if(simple&&simple.mirror) C.forEach((cb,i)=>{ const mt=simple.mirror[cb.tag]; if(mt&&pick.some(j=>C[j].tag===mt&&C[j].sc===cb.sc&&C[j].cpi===cb.cpi)) cover.add(i); });
   let chk={worst:0,w:""}; RQ.forEach(r=>{ const best=Math.max(...[...cover].map(j=>r.sg*r.v[j])); const d=(r.sg*r.ext-best)/r.s; if(d>chk.worst) chk={worst:d,w:r.w}; });
-  const val={keep:pick,keepSet:keep,drop,gov,reqN:RQ.length,frames:nFr,tol,n:C.length,mode:st.mode,simple,chk};
+  const val={keep:pick,keepSet:keep,drop,gov,force,zN:ZQ.length,reqN:RQ.length,frames:nFr,tol,n:C.length,mode:st.mode,simple,chk};
   OPT.key=key; OPT.val=val; return val; }
 window.optAnalyze=optAnalyze;
 const optChk=e=>{ const t=e.target; if(t.type!=="checkbox"||!/^opt\./.test(t.dataset.path||"")) return; e.stopImmediatePropagation(); if(e.type==="change"){ const k=t.dataset.path.split(".")[1]; optSt()[k]=t.checked; render(); } };
 document.addEventListener("change",optChk,true); document.addEventListener("input",optChk,true);
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=optKeep],[data-act=optKeepReset]"); if(!b) return; e.stopImmediatePropagation(); const st=optSt();
+  if(b.dataset.act==="optKeep"){ st.keep=[...new Set([...(st.keep||[]),+b.dataset.v])]; } else st.keep=[]; render(); },true);
 
 // комбинации для выгрузки: полный набор или сокращённый, с новой сквозной нумерацией загружений
 window.optCombos=function(R){ const st=optSt(); if(!st.on) return R.combos; const A=optAnalyze(); let k=0;
@@ -129,9 +144,10 @@ window.optPanel=function(){ const st=optSt(), A=optAnalyze(), C=calcAll().combos
   return `<div class="sec"><h3>Оптимизация загружений для ЛИРА</h3>
    <label class="f full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-path="opt.on" ${st.on?"checked":""} style="width:auto;min-height:0"> Выгружать сокращённый набор (DXF и таблицы): <b>${A.keep.length} из ${A.n}</b></label>
    <div class="fields">${sel("Допуск","opt.tol",String(st.tol),[["0.02","2 % — почти без потерь"],["0.05","5 % — рекомендуется"],["0.1","10 % — грубо"]])}${sel("Базы рам","opt.base",st.base,[["fix","жёсткие"],["pin","шарнирные"]])}</div>
-   ${A.mode==="norms"?`<div class="fhint">Комбинации строятся по нормам (табл. 7.4a прим. 1, п. 7.2.9 — все сочетания знаков и cpi). Затем отбрасываются: <b>дубли</b> — те же нагрузки; <b>зеркальные</b> — то же для симметричного здания с другой стороны; <b>похожие</b> — комбинации, без которых ни одна нагрузка на элемент и ни одно усилие M, N, Q в рамах каркаса не меняется больше чем на допуск. Оставлены только комбинации, которые дают хотя бы одно расчётное (крайнее) усилие.</div><div class="msg ${A.chk.worst>A.tol+1e-9?"warn":"ok"}">Контроль: ${A.chk.worst>1e-4?`наибольшее отличие от полного набора ${fmt(A.chk.worst*100,1)} % — ${esc(A.chk.w)}`:"все крайние усилия полного набора сохранены"}.</div>`:""}
+   ${A.force.size?`<div class="fhint">Оставлены вручную: ${[...A.force].map(i=>C[i].n).join(", ")} <button class="b ghost" data-act="optKeepReset">сбросить</button></div>`:""}
+   ${A.mode==="norms"?`<div class="fhint">Комбинации строятся по нормам (табл. 7.4a прим. 1, п. 7.2.9 — все сочетания знаков и cpi). Затем по каждому направлению отбрасываются: <b>дубли</b> — те же давления; <b>зеркальные</b> — то же для симметричного здания с другой стороны; <b>перекрытые</b> — в каждой зоне стен и кровли давление того же знака, но не больше (с допуском), чем у оставленных комбинаций. Остаются комбинации с наибольшим давлением и наибольшим отсосом по каждой зоне.</div><div class="msg ${A.chk.worst>A.tol+1e-9?"warn":"ok"}">Контроль по каркасу (рамы M, N, Q и нагрузки на элементы): ${A.chk.worst>1e-4?`наибольшее отличие от полного набора ${fmt(A.chk.worst*100,1)} % — ${esc(A.chk.w)}${A.chk.worst>A.tol+1e-9?". Если это существенно — нажмите «оставить» у комбинации с наибольшим влиянием":""}`:"все крайние усилия полного набора сохранены"}.</div>`:""}
    <div class="fhint">Проверено: ${A.reqN} крайних значений — нагрузки q на элементы${A.frames?` и усилия M, N, Q в ${A.frames} поперечных рамах`:""}. Комбинация убирается, если без неё ни одно из них не меняется больше чем на ${fmt(A.tol*100,0)} % от наибольшего значения этого усилия. Полный набор по нормам остаётся в Excel.</div>
-   ${A.drop.length?`<div class="tbl"><table><thead><tr><th>Убирается</th><th>Почему</th><th>Заменяет</th><th class="num">Влияние на каркас</th></tr></thead><tbody>${A.drop.map(x=>`<tr><td class="mono">${d(x.cb)}</td><td>${esc(x.why||"")}</td><td class="mono">${d(x.near)}</td><td class="num" title="${esc(x.ww||"ни одно усилие не меняется")}">${x.worst>1e-4?"≤ "+fmt(x.worst*100,1)+" %":"0 %"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="msg ok">Все комбинации нужны: каждая даёт крайнее значение какого-то усилия.</div>`}
+   ${A.drop.length?`<div class="tbl"><table><thead><tr><th>Убирается</th><th>Почему</th><th class="num" title="Контроль: насколько изменится самое чувствительное усилие в раме или нагрузка на элемент, если убрать эту комбинацию">Влияние на каркас</th><th></th></tr></thead><tbody>${A.drop.map(x=>`<tr><td class="mono">${d(x.cb)}</td><td>${esc(x.why||"")}</td><td class="num ${x.worst>A.tol?"warnc":""}" title="${esc(x.ww||"ни одно усилие не меняется")}">${x.worst>1e-4?fmt(x.worst*100,1)+" %":"0 %"}</td><td><button class="b ghost" data-act="optKeep" data-v="${x.cb.n}" title="Всё-таки выгружать эту комбинацию">оставить</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="msg ok">Все комбинации нужны: каждая даёт крайнее значение какого-то усилия.</div>`}
    <details><summary>Почему оставлены ${A.keep.length}</summary><ul class="lst">${A.gov.map(g=>`<li><b>${d(g.cb)}</b> — единственная даёт ${g.n} крайн. ${g.ex.length?"(напр.: "+g.ex.map(esc).join("; ")+")":""}</li>`).join("")}</ul></details>
    <div class="fhint">Модель рам упрощённая: однопролётная рама каждого корпуса по осям колонн, без связи с соседними корпусами; своды не проверяются. Решение об исключении загружений — за инженером.</div></div>`; };
 })();
