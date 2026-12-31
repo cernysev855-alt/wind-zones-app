@@ -20,6 +20,16 @@
     const note=t=>new Paragraph({spacing:{before:80,after:100,line:264},shading:{type:ShadingType.CLEAR,color:"auto",fill:"F1F4F7"},border:{left:{style:BorderStyle.SINGLE,size:18,color:"2F6FED",space:6}},indent:{left:120},children:[run(t,{size:18})]});
     const formula=(name,expr,sub,res,ref)=>[P([run(name+": ",{bold:true,size:19}),run(expr,{size:19}),run("   ["+ref+"]",{size:17,color:"666666"})],{spacing:{after:20}}),P([run("= "+sub+" = ",{size:19}),run(res,{size:19,bold:true})],{indent:{left:360},spacing:{after:80}})];
 
+    const snowWhy=sc=>{ const A0=snowAll(), pre="s = μ·Ce·Ct·sk = μ·"+f2(A0.Ce)+"·"+f2(A0.Ct)+"·"+f2(A0.sk)+" кПа (ф. 5.1). ";
+      switch(sc.kind){
+        case "u": return sc.ad?"Чрезвычайный снегопад: s = μ1·Ce·Ct·sAd (ф. 5.2), sAd = "+f2(A0.sAd)+" кПа (НП.2.2.1, карта 5); μ1 по табл. 5.2 (0,8 при α ≤ 30°). Аварийная схема.":pre+"μ1 по табл. 5.2: 0,8 при 0° ≤ α ≤ 30°, 0,8·(60 − α)/30 при 30° < α < 60°, 0 при α ≥ 60°. Снег равномерный по всей кровле.";
+        case "g": return pre+"Рис. 5.3, случай (ii): на одном скате μ1, на другом 0,5·μ1 (снег сдут) — рассматриваются оба ската по очереди.";
+        case "v": return pre+"Ендова многопролётной кровли: рис. 5.4, μ2 по табл. 5.2 для среднего уклона скатов, п. 5.3.4.";
+        case "cyl": return pre+"Цилиндрическая кровля: рис. 5.5–5.6, μ3 по f/b, случаи (i) равномерный и (ii) неравномерный.";
+        case "d": { const st=(sc.steps||[])[0]; return pre+"Мешок у перепада высот, п. 5.3.6, рис. 5.7: μ = μs + μw; μw = (b1 + b2)/(2h) ≤ γ·h/sk, в пределах 0,8…4; длина мешка ls = 2h в пределах 5…15 м."+(st?` Для этого здания: h = ${f2(st.h)} м, b1 = ${f2(st.b1)} м, b2 = ${f2(st.b2)} м → μw = ${f3(st.muw)}, μs = ${f3(st.mus)}, ls = ${f2(st.ls)} м.`:""); }
+        case "p": return pre+"Снег у парапетов: п. 6.2, рис. 6.1 — μ2 = γ·h/sk (0,8…2), ls = 2h (5…15 м).";
+        case "o": return pre+"Снег у надстроек на кровле: п. 6.2, рис. 6.1 — μ2 = γ·h/sk (0,8…2), ls = 2h (5…15 м).";
+        default: return sc.acc?"Чрезвычайный нанос по прил. В (НП.2.2.2): s = μ·sk без Ce и Ct (ф. 5.3), μ и ls по прил. В (рис. В.1–В.3); вне наноса снега на кровле нет (В.1(2)). Аварийная схема.":pre; } };
     const R=calcAll(), K=siteConsts(), site=S.site, B=allBlocks(), TODAY=new Date().toLocaleDateString("ru-RU");
     const UI={mode:S.mode,view:S.view,curCase:S.curCase,snowSc:S.snowSc,cmode:S.cmode,lbl:S.lbl};
     const body=[];
@@ -34,6 +44,8 @@
     body.push(H("Содержание")); body.push(new TableOfContents("Содержание",{hyperlink:true,headingStyleRange:"1-2"})); body.push(new Paragraph({children:[new PageBreak()]}));
 
     // ---- 1. исходные данные
+    body.push(P([run("ЧАСТЬ I. НАГРУЗКИ ПО ЗОНАМ",{size:20,bold:true,color:"777777"})],{spacing:{after:40}}));
+    body.push(P("Часть I — исходные данные, формулы, пункты норм и значения давления ветра и снега по зонам. Часть II (раздел 5) — разложение этих нагрузок на прогоны и колонны.",{run:{size:19,italics:true,color:"555555"}}));
     body.push(H("1. Исходные данные"));
     body.push(H("1.1. Площадка (ветер)",2));
     const terr=["0","I","II","III","IV"][+(site.terr??2)];
@@ -76,12 +88,21 @@
       else body.push(P("Рельеф учтён по прил. А.3: qp = "+fmt(qpP,4)+" кПа (значение программы).",{run:{size:19}})); });
 
     // ---- 3.2… по направлениям
-    body.push(H("3.2. Давление на поверхности по направлениям ветра",2));
-    body.push(P("w = cs·cd·qp(ze)·k·cpe − qp(zi)·cpi (ф. 5.1, 5.2, п. 7.2.9); k — только для стен D и E (НП.2.3.1.1); cpe = cpe,10 для зон площадью ≥ 10 м² (п. 7.2.1). Для двускатных кровель при θ = 0° — четыре сочетания знаков (табл. 7.4a, прим. 1): «1/1» и т. п. — вариант для F, G, H / вариант для I, J.",{run:{size:19}}));
+    body.push(H("3.2. Как получаются зоны и давления (пункты норм)",2));
+    [["Размеры b, d, h и параметр e.","b — размер здания поперёк ветра, d — вдоль ветра, h — высота (п. 7.2.2, рис. 7.4). Параметр e = min(b; 2h) задаёт размеры зон: на боковых стенах зона A — шириной e/5, B — до e, C — остальное (рис. 7.5); если e ≥ d, зоны только A и B. Наветренная стена — зона D, подветренная — E. Зоны кровли F, G, H, I, J (K, L, M, N у вальмовых) — по рис. 7.6–7.10 в долях e."],
+     ["Опорная высота ze.","Стены — по рис. 7.4: при h ≤ b ze = h на всю высоту; при b < h ≤ 2b — две полосы (ze = b внизу, ze = h вверху); при h > 2b — несколько полос. Кровли — ze = h (верх здания), п. 7.2.3–7.2.8; у пристройки — своя высота."],
+     ["Коэффициенты внешнего давления cpe.","Стены — табл. 7.1 по h/d (линейно между h/d = 0,25; 1; 5). Кровли: плоские — табл. 7.2, односкатные — табл. 7.3a/7.3b, двускатные — табл. 7.4a/7.4b, вальмовые — табл. 7.5, по углу ветра θ и уклону α с линейной интерполяцией. cpe,10 — для площадей ≥ 10 м², cpe,1 — для 1 м² (рис. 7.2, п. 7.2.1); для каркаса и прогонов принято cpe,10."],
+     ["Сочетания знаков на кровле.","Если для зоны в таблице два значения (давление и отсос), рассматриваются оба. Для двускатной кровли при θ = 0° — четыре случая: F, G, H — вариант 1 или 2, I, J — вариант 1 или 2 (табл. 7.4a, прим. 1). Обозначение «1/2»: первая цифра — вариант для F, G, H, вторая — для I, J."],
+     ["Коэффициент корреляции k.","Только для стен D и E (п. 7.2.2(3), НП.2.3.1.1): k = 0,85 при h/d ≤ 1, k = 1 при h/d ≥ 5, между — линейно. Кровли и боковые стены — k = 1."],
+     ["Внутреннее давление cpi.","Проёмы заранее не известны — рассматриваются оба значения +0,2 и −0,3 (п. 7.2.9(6), прим. 2), поэтому у каждого направления комбинации с cpi+ и cpi−; zi = ze (п. 7.2.9(7))."],
+     ["Давление на поверхность.","w = cs·cd · qp(ze) · k · cpe − qp(zi) · cpi (ф. 5.1, 5.2); «+» — к поверхности, «−» — отсос; cs·cd = 1 (разд. 6)."]].forEach(([h,t])=>body.push(P([run(h+" ",{bold:true,size:19}),run(t,{size:19})],{spacing:{after:90}})));
+    { const z=R.zones.find(z=>z.letter==="D"&&z.k&&z.k!==1)||R.zones[0]; if(z) body.push(note(`Пример: ${z.surf}, зона ${z.letter}, комбинация №1 (cpi = ${f2(K.cpiP,1)}): w = 1 · ${f3(z.qp)} · ${f2(z.k||1)} · ${f2(z.cpe[0])} − ${f3(z.qpzi||z.qp)} · ${f2(K.cpiP,1)} = ${f3(z.w[0])} кПа.`)); }
+    body.push(H("3.3. Давление по зонам для каждого направления ветра",2));
+    body.push(P("Для каждого направления: размеры b, d, h, e, план с зонами и таблица — ze, qp, cpe с источником, k и w по каждой комбинации.",{run:{size:19}}));
     let ci=0;
     for(const Pp of R.per){ ci++; const c=S.cases.find(x=>x.id===Pp.M.c.id)||Pp.M.c, G0=Pp.M.Gs[0], tag=Pp.M.tag, cb=R.combos.filter(x=>x.tag===tag);
       say(`Ветер: направление ${ci} из ${R.per.length}`); body.push(new Paragraph({children:[new PageBreak()]}));
-      body.push(H(`3.2.${ci}. ${caseName(c)} (${tag})`,2));
+      body.push(H(`3.3.${ci}. ${caseName(c)} (${tag})`,3));
       body.push(table(["b — поперёк ветра","d — вдоль ветра","h (опорная)","h/d","e = min(b; 2h)","Случай рис. 7.4"],[[f2(G0.b)+" м",f2(G0.d)+" м",f2(G0.hW)+" м",f3(G0.hd),f2(G0.e)+" м",G0.hW<=G0.b?"h ≤ b: ze = h":G0.hW<=2*G0.b?"b < h ≤ 2b":"h > 2b"]],[2000,2000,2000,1500,2000,3500]));
       try{ S.curCase=c.id; S.mode="wind"; S.view="plan"; S.cmode="zone"; S.lbl="w"; const im=await svgPng(planSVG(computeCase(c)),1100); if(im){ body.push(image(im,900,420)); body.push(cap(`Рис. 3.${ci}. ${caseName(c)}: зоны, подписи — w, кПа`)); } }catch(err){ console.warn(err); }
       const roofs=Pp.M.Gs.flatMap(g=>g.roofs||[]);
@@ -91,13 +112,10 @@
         return [z.surf,z.letter,f2(z.ze),f3(z.qp),cv,src(z),z.k&&z.k!==1?f2(z.k):"1",...cb.map(x=>f3(z.w[x.col]))]; });
       body.push(P([run("Давление w, кПа, по зонам (столбцы — комбинации; cpi+ = "+f2(K.cpiP,1)+", cpi− = "+f2(K.cpiN,1)+"):",{size:18,italics:true,color:"555555"})],{keepNext:true,spacing:{before:120}}));
       body.push(table(head,rows,[2400,600,700,800,1100,2300,500,...cb.map(()=>900)],{size:cb.length>6?14:16,numFrom:7}));
-      // нагрузки на элементы
-      const els=(R.elems||[]).filter(e=>e.tag===tag);
-      if(els.length){ body.push(P([run("Нагрузки на элементы q = Σ w·B, кН/м (B — ширина грузовой полосы):",{size:18,italics:true,color:"555555"})],{keepNext:true,spacing:{before:160}}));
-        body.push(table(["Элемент","Тип","Поверхность","Пролёт / отметки","B, м",...cb.map(x=>`№${x.n}`)],els.map(e=>[e.el,e.type,String(e.surf).replace("Кровля: ",""),e.span||(e.from!=null?f2(e.from)+"…"+f2(e.to)+" м":""),f3(e.B),...cb.map(x=>f3(e.q[x.col]))]),[1500,900,2200,1400,700,...cb.map(()=>900)],{size:cb.length>6?14:16,numFrom:5})); } }
+    }
 
     // ---- 3.3 комбинации
-    body.push(new Paragraph({children:[new PageBreak()]})); body.push(H("3.3. Комбинации (загружения) ветра",2));
+    body.push(new Paragraph({children:[new PageBreak()]})); body.push(H("3.4. Комбинации (загружения) ветра",2));
     body.push(table(["№","Направление","Кровля","cpi","Описание",...(opt?["В ЛИРА"]:[])],R.combos.map((x,i)=>[String(x.n),x.name,x.sc,x.cpi,x.desc.replace(/^Комбинация \d+\. /,""),...(opt?[opt.keepSet.has(i)?"да":"нет"]:[])]),[600,3200,800,700,6800,...(opt?[900]:[])],{size:16}));
     if(opt){ body.push(H("Отбор загружений для ЛИРА",3));
       body.push(note(`Порядок: 1) стены — зеркальные направления симметричного здания отбрасываются; 2) кровля — правило знаков по w = cpe − cpi: по каждой зоне остаются комбинации с наибольшим прижимом и отсосом; 3) стены — добор, если не дана наибольшая величина какой-то зоны; 4) контроль каркаса: если без отброшенной комбинации усилие в раме или нагрузка на элемент меньше больше чем на ${f2(opt.lim*100,0)} %, она возвращается. Оставлено ${opt.keep.length} из ${opt.n}.`));
@@ -109,9 +127,30 @@
     body.push(table(["Схема","Описание","s макс., кПа","q макс., кН/м","Ситуация"],A.schemes.map(x=>[x.tag,x.name,f3(x.smax),f3(x.qmax),snowAv(x)?"аварийная":"основная"]),[900,6500,1500,1500,1800],{size:17,fills:(r,i)=>r[4]==="аварийная"?"FDECEC":undefined}));
     for(let i=0;i<A.schemes.length;i++){ const sc=A.schemes[i]; body.push(new Paragraph({children:[new PageBreak()]}));
       body.push(H(`4.${i+1}. ${sc.tag} — ${sc.name}${snowAv(sc)?" (АВАРИЙНАЯ)":""}`,2));
+      body.push(P([run("Как получено: ",{bold:true,size:19}),run(snowWhy(sc),{size:19})],{spacing:{after:80}}));
+      body.push(table(["s наибольшая, кПа","s наименьшая, кПа"],[[f3(sc.smax),f3(sc.smin)]],[3000,3000],{size:17}));
       try{ S.mode="snow"; S.snowSc=i; S.view="plan"; const im=await svgPng(snowPlanSVG(),1100); if(im){ body.push(image(im,900,380)); body.push(cap(`Рис. 4.${i+1}. ${sc.name}: s, кПа`)); } }catch(err){ console.warn(err); }
+    }
+
+    // ===== ЧАСТЬ II: разложение на прогоны и колонны
+    say("Нагрузки на элементы…"); body.push(new Paragraph({children:[new PageBreak()]}));
+    body.push(P([run("ЧАСТЬ II",{size:20,bold:true,color:"777777"})],{spacing:{after:40}}));
+    body.push(H("5. Разложение нагрузок на прогоны и колонны"));
+    body.push(P([run("Грузовая полоса. ",{bold:true,size:19}),run("Колонна стены собирает нагрузку с полосы шириной B = половина шага слева + половина шага справа (у угла — половина шага). Прогон собирает нагрузку с полосы B = половина расстояния до соседнего прогона с каждой стороны (у карниза и конька — до края ската). Участок прогона — пролёт между рамами; у колонн — отметки низа и верха нагружаемой части стены.",{size:19})],{spacing:{after:90}}));
+    body.push(P([run("Ветер. ",{bold:true,size:19}),run("q = Σ wi·Bi, кН/м: если полоса элемента попадает в несколько зон, давление каждой зоны умножается на ширину своей части полосы и складывается (в таблице — итоговая q и зоны, из которых она собрана). Прогоны — нагрузка по нормали к скату («+» — к кровле), колонны — горизонтально («+» — к зданию).",{size:19})],{spacing:{after:90}}));
+    body.push(P([run("Снег. ",{bold:true,size:19}),run("q = s·b, кН/м, вниз; b — ширина грузовой полосы в плане. Где s меняется по пролёту (мешок), принято наибольшее значение на участке (отмечено *).",{size:19})],{spacing:{after:90}}));
+    { const e1=(R.elems||[]).find(e=>e.type==="Колонна"), e2=(R.elems||[]).find(e=>e.type!=="Колонна");
+      const ex=e=>e?`${e.type} ${e.el} (${String(e.surf).replace("Кровля: ","")}, комбинация №1): w = ${f3(e.w[0])} кПа, B = ${f3(e.B)} м → q = ${f3(e.w[0])} · ${f3(e.B)} = ${f3(e.q[0])} кН/м.`:"";
+      body.push(note("Пример. "+ex(e1)+" "+ex(e2))); }
+    let ei=0;
+    for(const Pp of R.per){ ei++; const c=S.cases.find(x=>x.id===Pp.M.c.id)||Pp.M.c, tag=Pp.M.tag, cb=R.combos.filter(x=>x.tag===tag), els=(R.elems||[]).filter(e=>e.tag===tag);
+      if(!els.length) continue; body.push(new Paragraph({children:[new PageBreak()]})); body.push(H(`5.${ei}. Ветер: ${caseName(c)} (${tag})`,2));
+      body.push(table(["Элемент","Тип","Поверхность","Пролёт / отметки","B, м","Зоны",...cb.map(x=>`№${x.n}\n${x.sc} ${x.cpi.replace("cpi","cpi ")}`)],els.map(e=>[e.el,e.type,String(e.surf).replace("Кровля: ",""),e.span||(e.from!=null?f2(e.from)+"…"+f2(e.to)+" м":""),f3(e.B),String(e.zones||"").split(tag+".").join(""),...cb.map(x=>f3(e.q[x.col]))]),[1400,800,2000,1300,600,1500,...cb.map(()=>850)],{size:cb.length>6?14:15,numFrom:6})); }
+    for(let i=0;i<A.schemes.length;i++){ const sc=A.schemes[i]; body.push(new Paragraph({children:[new PageBreak()]}));
+      body.push(H(`5.${ei+i+1}. Снег: ${sc.tag} — ${sc.name}${snowAv(sc)?" (АВАРИЙНАЯ)":""}`,2));
       body.push(table(["Элемент","Кровля","Пролёт","b в плане, м","s, кПа","q, кН/м"],sc.q.map(({o,s,q,var:vr})=>[o.e.el,String(o.e.surf).replace("Кровля: ",""),o.e.span||"",f3(o.Bp),f3(s)+(vr?"*":""),f3(q)]),[2600,2600,1300,1600,1500,1500],{size:16,numFrom:3}));
-      if(sc.q.some(x=>x.var)) body.push(P("* — s меняется по пролёту (мешок), принято наибольшее.",{run:{size:17,color:"555555"}})); }
+      if(sc.q.some(x=>x.var)) body.push(P("* — s меняется по пролёту (мешок), принято наибольшее.",{run:{size:17,color:"555555"}}));
+    }
 
     Object.assign(S,UI); render();
     say("Собираю документ…");
