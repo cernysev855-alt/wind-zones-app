@@ -5,7 +5,7 @@
     if(!S.blocks.length||S.mode==="posts") throw new Error("отчёт пока делается для зданий (вкладки «Ветер» и «Снег»)");
     say("Загружаю библиотеку Word…"); await loadDocx();
     const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ShadingType,AlignmentType,HeadingLevel,ImageRun,PageBreak,Footer,Header,PageNumber,TableOfContents,BorderStyle,PageOrientation}=window.docx;
-    const F="Arial", W=15138, f2=(v,d=2)=>v==null||!isFinite(v)?"—":fmt(v,d), f3=v=>f2(v,3);
+    const F="Arial"; let W=10206; const f2=(v,d=2)=>v==null||!isFinite(v)?"—":fmt(v,d), f3=v=>f2(v,3);
     const run=(t,o={})=>new TextRun({text:String(t??""),font:F,...o});
     const P=(t,o={})=>new Paragraph({spacing:{after:80,line:276},...o,children:Array.isArray(t)?t:[run(t,o.run||{})]});
     const H=(t,l=1)=>new Paragraph({heading:[0,HeadingLevel.HEADING_1,HeadingLevel.HEADING_2,HeadingLevel.HEADING_3][l],children:[run(t)]});
@@ -15,7 +15,7 @@
     const table=(head,rows,ws,o={})=>{ const sz=o.size||17, sum=ws.reduce((a,b)=>a+b,0), k=W/sum, w=ws.map(x=>Math.floor(x*k)); w[w.length-1]+=W-w.reduce((a,b)=>a+b,0);
       return new Table({width:{size:W,type:WidthType.DXA},columnWidths:w,rows:[new TableRow({tableHeader:true,children:head.map((h,i)=>cell(h,w[i],{fill:"E8EDF3",bold:true,size:sz}))}),
         ...rows.map(r=>new TableRow({cantSplit:true,children:r.map((c,i)=>cell(c,w[i],{size:sz,align:i>=(o.numFrom??99)?AlignmentType.RIGHT:undefined,fill:o.fills&&o.fills(r,i)}))}))]}); };
-    const image=(im,maxW=900,maxH=520)=>{ if(!im) return null; const k=Math.min(maxW/im.w,maxH/im.h,1); return new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:60,after:40},keepNext:true,children:[new ImageRun({type:"png",data:im.b,transformation:{width:Math.round(im.w*k),height:Math.round(im.h*k)}})]}); };
+    const image=(im,maxW=900,maxH=520)=>{ if(!im) return null; maxW=Math.min(maxW,Math.round(W/15)); const k=Math.min(maxW/im.w,maxH/im.h,1); return new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:60,after:40},keepNext:true,children:[new ImageRun({type:"png",data:im.b,transformation:{width:Math.round(im.w*k),height:Math.round(im.h*k)}})]}); };
     const cap=t=>P([run(t,{size:17,italics:true,color:"444444"})],{alignment:AlignmentType.CENTER,spacing:{after:140}});
     const note=t=>new Paragraph({spacing:{before:80,after:100,line:264},shading:{type:ShadingType.CLEAR,color:"auto",fill:"F1F4F7"},border:{left:{style:BorderStyle.SINGLE,size:18,color:"2F6FED",space:6}},indent:{left:120},children:[run(t,{size:18})]});
     const formula=(name,expr,sub,res,ref)=>[P([run(name+": ",{bold:true,size:19}),run(expr,{size:19}),run("   ["+ref+"]",{size:17,color:"666666"})],{spacing:{after:20}}),P([run("= "+sub+" = ",{size:19}),run(res,{size:19,bold:true})],{indent:{left:360},spacing:{after:80}})];
@@ -32,7 +32,7 @@
         default: return sc.acc?"Чрезвычайный нанос по прил. В (НП.2.2.2): s = μ·sk без Ce и Ct (ф. 5.3), μ и ls по прил. В (рис. В.1–В.3); вне наноса снега на кровле нет (В.1(2)). Аварийная схема.":pre; } };
     const R=calcAll(), K=siteConsts(), site=S.site, B=allBlocks(), TODAY=new Date().toLocaleDateString("ru-RU");
     const UI={mode:S.mode,view:S.view,curCase:S.curCase,snowSc:S.snowSc,cmode:S.cmode,lbl:S.lbl};
-    const body=[];
+    const body1=[], body2=[]; let body=body1;
     // ---- титул
     body.push(P([run("Ветровые и снеговые нагрузки — нормативные значения",{size:22,color:"555555"})],{spacing:{before:1600,after:120}}));
     body.push(new Paragraph({heading:HeadingLevel.TITLE,children:[run("Расчёт нагрузок: "+(projName()||"здание"))]}));
@@ -111,7 +111,7 @@
       const rows=R.zones.filter(z=>z.tag===tag).map(z=>{ const cv=[...new Set(cb.map(x=>f2(z.cpe[x.col])))].join(" / ");
         return [z.surf,z.letter,f2(z.ze),f3(z.qp),cv,src(z),z.k&&z.k!==1?f2(z.k):"1",...cb.map(x=>f3(z.w[x.col]))]; });
       body.push(P([run("Давление w, кПа, по зонам (столбцы — комбинации; cpi+ = "+f2(K.cpiP,1)+", cpi− = "+f2(K.cpiN,1)+"):",{size:18,italics:true,color:"555555"})],{keepNext:true,spacing:{before:120}}));
-      body.push(table(head,rows,[2400,600,700,800,1100,2300,500,...cb.map(()=>900)],{size:cb.length>6?14:16,numFrom:7}));
+      body.push(table(head,rows,[1650,500,850,850,1000,1750,600,...cb.map(()=>850)],{size:cb.length>6?14:16,numFrom:7}));
     }
 
     // ---- 3.3 комбинации
@@ -133,7 +133,7 @@
     }
 
     // ===== ЧАСТЬ II: разложение на прогоны и колонны
-    say("Нагрузки на элементы…"); body.push(new Paragraph({children:[new PageBreak()]}));
+    say("Нагрузки на элементы…"); body=body2; W=15138;
     body.push(P([run("ЧАСТЬ II",{size:20,bold:true,color:"777777"})],{spacing:{after:40}}));
     body.push(H("5. Разложение нагрузок на прогоны и колонны"));
     body.push(P([run("Грузовая полоса. ",{bold:true,size:19}),run("Колонна стены собирает нагрузку с полосы шириной B = половина шага слева + половина шага справа (у угла — половина шага). Прогон собирает нагрузку с полосы B = половина расстояния до соседнего прогона с каждой стороны (у карниза и конька — до края ската). Участок прогона — пролёт между рамами; у колонн — отметки низа и верха нагружаемой части стены.",{size:19})],{spacing:{after:90}}));
@@ -160,10 +160,12 @@
         {id:"Heading1",name:"Heading 1",basedOn:"Normal",next:"Normal",quickFormat:true,run:{font:F,size:30,bold:true,color:"1F2A37"},paragraph:{spacing:{before:120,after:120},keepNext:true,outlineLevel:0}},
         {id:"Heading2",name:"Heading 2",basedOn:"Normal",next:"Normal",quickFormat:true,run:{font:F,size:24,bold:true,color:"1F2A37"},paragraph:{spacing:{before:200,after:80},keepNext:true,outlineLevel:1}},
         {id:"Heading3",name:"Heading 3",basedOn:"Normal",next:"Normal",quickFormat:true,run:{font:F,size:21,bold:true,color:"2F6FED"},paragraph:{spacing:{before:140,after:60},keepNext:true,outlineLevel:2}}]},
-      sections:[{properties:{page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:850,bottom:850,left:850,right:850}}},
-        headers:{default:new Header({children:[P([run("Расчёт нагрузок: "+(projName()||""),{size:16,color:"888888"})],{alignment:AlignmentType.RIGHT})]})},
+      sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:850,bottom:850,left:850,right:850}}},headers:{default:new Header({children:[P([run("Расчёт нагрузок: "+(projName()||""),{size:16,color:"888888"})],{alignment:AlignmentType.RIGHT})]})},
         footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[run("Стр. ",{size:16,color:"888888"}),new TextRun({children:[PageNumber.CURRENT],font:F,size:16,color:"888888"}),run(" из ",{size:16,color:"888888"}),new TextRun({children:[PageNumber.TOTAL_PAGES],font:F,size:16,color:"888888"})]})]})},
-        children:body}]});
+        children:body1},
+        {properties:{page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:850,bottom:850,left:850,right:850}}},headers:{default:new Header({children:[P([run("Расчёт нагрузок: "+(projName()||""),{size:16,color:"888888"})],{alignment:AlignmentType.RIGHT})]})},
+        footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[run("Стр. ",{size:16,color:"888888"}),new TextRun({children:[PageNumber.CURRENT],font:F,size:16,color:"888888"}),run(" из ",{size:16,color:"888888"}),new TextRun({children:[PageNumber.TOTAL_PAGES],font:F,size:16,color:"888888"})]})]})},
+        children:body2}]});
     return await Packer.toBlob(doc); };
   document.addEventListener("click",async e=>{ const b=e.target.closest("[data-act=projDocx]"); if(!b) return; e.stopImmediatePropagation(); if(b.disabled) return; b.disabled=true;
     try{ const blob=await projDocx(t=>toast(t)); const nm=String(projName()||"здание").replace(/[\\/:*?"<>|«»]/g,"").replace(/\s+/g,"_").slice(0,60); await doDownload("Расчёт_нагрузок_"+nm+".docx",blob,"Готово. "); }
