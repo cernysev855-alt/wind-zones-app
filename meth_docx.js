@@ -112,6 +112,7 @@
         P("Площадка","район "+site.zone+" (vb,0 = "+f(K.vb0,0)+" м/с), местность "+["0","I","II","III","IV"][+(site.terr??2)],"НП, табл. 4.1"+(K.oro?"; рельеф — прил. А.3":""));
         P("cpi",site.cpi==="undef"?"+0,2 и −0,3":"по п. 7.2.9 ("+site.cpi+")","п. 7.2.9"); P("cs·cd",site.cscd==="calc"?"по прил. В":"1","п. 6.2");
         return {svg,params}; });  }catch(err){ console.warn("схема "+id,err); return null; } }
+  window.__WDOC={loadDocx,svgPng};
   window.methDocx=async function(prog){ const say=t=>{ try{ prog&&prog(t); }catch(_){ } };
     say("Загружаю библиотеку Word…"); await loadDocx();
     const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ShadingType,AlignmentType,HeadingLevel,ImageRun,PageBreak,Footer,Header,PageNumber,TableOfContents,BorderStyle,LevelFormat}=window.docx;
