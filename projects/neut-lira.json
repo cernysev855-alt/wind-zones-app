@@ -136,9 +136,9 @@
  "snow": {
   "region": "III",
   "skMan": 1.5,
-  "Ce": 1,
+  "Ce": 0.8,
   "Ct": 1,
-  "adReg": "III",
+  "adReg": "2sk",
   "adMan": 0
  },
  "opt": {

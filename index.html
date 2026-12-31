@@ -2798,7 +2798,7 @@ function sideSnow(){ const A=snowAll(), sc=curSnow();
     <div class="fhint">НП.2.5.1: ${esc(snowPsi()[0])} → ψ0 = ${fmt(snowPsi()[1],2)}, ψ1 = ${fmt(snowPsi()[2],2)}, ψ2 = ${fmt(snowPsi()[3],2)} — для сочетаний в ЛИРА-САПР.</div></details>
    ${snowSt().guard==="yes"&&snowGuardF().length?`<div class="sec"><h3>Снегозадержатели (п. 6.4)</h3><div class="tbl"><table><thead><tr><th>Корпус</th><th class="num">α, °</th><th class="num">b, м</th><th class="num">s, кПа</th><th class="num">Fs, кН/м</th></tr></thead><tbody>${snowGuardF().map(g=>`<tr><td>${esc(g.b.name)}</td><td class="num">${fmt(g.a,1)}</td><td class="num">${fmt(g.L,2)}</td><td class="num">${fmt(g.s,3)}</td><td class="num"><b>${fmt(g.F,3)}</b></td></tr>`).join("")}</tbody></table></div><div class="fhint">Fs = s·b·sin α (ф. 6.5), b — от карниза до конька в плане (снегозадержатель у карниза; при промежуточных рядах — до следующего ряда).</div></div>`:""}
    <details class="box more"><summary>Что учитывать<span class="sv">особые схемы, снегозадержатели, свес</span></summary><div class="fields">
-    ${sel("Чрезвычайный снегопад sAd (карта 5 НП, НП.2.6.1)","snow.adReg",snowSt().adReg,SNOW_AD.map(([n,v])=>[n,n+(v?" — "+String(v).replace(".",",")+" кПа":" — sAd вручную")]),{full:true})}
+    ${sel("Чрезвычайный снегопад sAd","snow.adReg",snowSt().adReg,[["2sk","sAd = 2·sk = "+fmt(2*snowSk50(),2)+" кПа (Cesl = 2,0, п. 4.3(1), ф. (4.1); = карта 5)"],...SNOW_AD.map(([n,v])=>[n,"карта 5 (НП.2.6.1), район "+n+(v?" — "+String(v).replace(".",",")+" кПа":" — sAd вручную")])],{full:true})}
     ${SNOW_AD.find(r=>r[0]===snowSt().adReg&&!r[1])?inp("sAd вручную, кПа","snow.adMan",snowSt().adMan,{num:true,full:true,err:snowSAd()>0?"":"sAd не задано — особые схемы sAd не строятся"}):""}
     ${sel("Чрезвычайный снегопад sAd (особая ситуация, ф. 5.2)","snow.adOn",snowSt().adOn||"yes",[["yes","строить: равномерная схема без наносов"],["no","не строить"]],{full:true,hint:"РК — случай В3 (табл. А.1): с sAd — только схема без наносов; наносы в особой ситуации — по прил. В (чрезвычайные наносы)."})}
     ${sel("Снегозадержатели / парапет у карниза скатных кровель","snow.guard",snowSt().guard||"no",[["no","нет"],["yes","есть — μ1 ≥ 0,8 (пп. 5.3.2(2), 5.3.3(2))"]],{full:true})}
@@ -3683,9 +3683,10 @@ function dxf3d(D){
 const SNOW_RK=NORMS.rows("s.NP.map4"), SNOW_AD=NORMS.rows("s.NP.map5");
 const SNOW_CE=NORMS.rows("s.T5.1");
 const GAMMA_SNOW=NORMS.val("s.5.3.6").gamma; // кН/м³, п. 5.3.6(1)
-function snowSt(){ if(!S.snow) S.snow={region:"III",skMan:1.5,Ce:1,Ct:1}; const s=S.snow; if(s.adReg==null) s.adReg=(SNOW_AD.find(r=>r[0]===s.region)||["Ручной ввод"])[0]; if(typeof s.adMan!=="number") s.adMan=nv(s.adMan)||0; return s; }
+function snowSt(){ if(!S.snow) S.snow={region:"III",skMan:1.5,Ce:0.8,Ct:1,adReg:"2sk"}; const s=S.snow; if(s.adReg==null) s.adReg="2sk"; if(typeof s.adMan!=="number") s.adMan=nv(s.adMan)||0; return s; }
 // чрезвычайная снеговая нагрузка на грунт sAd (НП.2.6.1, карта 5); 0 — не задана
-function snowSAd(){ const s=snowSt(), r=SNOW_AD.find(x=>x[0]===s.adReg); return r&&r[1]?r[1]:(+s.adMan||0); }
+// sAd: по умолчанию sAd = Cesl·sk, Cesl = 2,0 (п. 4.3(1), ф. (4.1), прим.); значения карты 5 (НП.2.6.1) равны 2·sk карты 4
+function snowSAd(){ const s=snowSt(); if(s.adReg==="2sk") return 2*snowSk50(); const r=SNOW_AD.find(x=>x[0]===s.adReg); return r&&r[1]?r[1]:(+s.adMan||0); }
 function snowSk50(){ const s=snowSt(), r=SNOW_RK.find(x=>x[0]===s.region); return r&&r[1]?r[1]:(+s.skMan||0); }
 // прил. D: sn для периода повторяемости n лет (Pn = 1/n); 50 лет — sk
 function snowDk(n,V){ const P=NORMS.val("s.D"); n=+n||50; if(n===50) return 1; n=Math.max(P.Tmin,n); V=+V>0?+V:P.Vdef; const k=Math.sqrt(6)/Math.PI; return (1-V*k*(Math.log(-Math.log(1-1/n))+P.gumbel))/(1+P.k*V); }
@@ -4158,10 +4159,10 @@ function snowSheet(names,Q){ const A=snowAll(); if(!A.schemes.length) return nul
   inr("snow_n","n — период повторяемости",+(sn.period||50),"лет","прил. D; 50 — по нормам");
   inr("snow_V","V — коэффициент вариации годовых максимумов",+(sn.V||NORMS.val("s.D").Vdef),"—","прил. D, прим. 2 (Казгидромет)");
   { const r=row([cT("sn — нагрузка на грунт для n лет (особые схемы — sk)"),cF(`IF(snow_n=50,snow_sk0,snow_sk0*(1-snow_V*SQRT(6)/PI()*(LN(-LN(1-1/MAX(${NORMS.val("s.D").Tmin},snow_n)))+${NORMS.val("s.D").gumbel}))/(1+${NORMS.val("s.D").k}*snow_V))`,XS.num3),cT("кПа"),cT("ф. (D.1)")]); names.snow_sk=Q(sh,ref("B",r)); }
-  inr("snow_Ce","Ce — коэффициент местности",+sn.Ce||1,"—","табл. 5.1");
+  inr("snow_Ce","Ce — коэффициент окружающей среды",+sn.Ce||1,"—","п. 5.2(7), табл. 5.1, НП.2.7.4");
   inr("snow_Ct","Ct — тепловой коэффициент",+sn.Ct||1,"—","НП.2.7.5: 1,0");
   inr("snow_g","γ — объёмный вес снега для наносов",GAMMA_SNOW,"кН/м³","п. 5.3.6, 6.2");
-  inr("snow_sAd","sAd — чрезвычайная нагрузка на грунт",snowSAd(),"кПа","район "+sn.adReg+", карта 5 НП (НП.2.6.1)");
+  inr("snow_sAd","sAd — чрезвычайная нагрузка на грунт",snowSAd(),"кПа",sn.adReg==="2sk"?"sAd = Cesl·sk, Cesl = 2,0 (п. 4.3(1), ф. (4.1))":"район "+sn.adReg+", карта 5 НП (НП.2.6.1)");
   { const r=row([cT("Снегозадержатели / парапет у карниза скатных кровель"),cT(sn.guard==="yes"?"Да":"Нет",XS.inp),cT("—"),cT("Да — μ1 ≥ 0,8 (пп. 5.3.2(2), 5.3.3(2))")]); names.snow_guard=Q(sh,ref("B",r)); }
   row([]); row([cT("μ1 по уклону (табл. 5.2)",XS.head),cT("α, °",XS.head),cT("μ1",XS.head),cT("s = μ1·Ce·Ct·sk, кПа",XS.head)]);
   allBlocks().forEach(b=>{ const r=R.length+1; row([cT(b.name),cN(roofA(b)),cF(`IF(snow_guard="Да",MAX(${MU1N[0][1]},${xlLin(`B${r}`,MU1N)}),${xlLin(`B${r}`,MU1N)})`,XS.num3),cF(`C${r}*snow_Ce*snow_Ct*snow_sk`,XS.num3)]); });
