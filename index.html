@@ -4394,15 +4394,15 @@ function liraParse(buf,name){
   let bin=""; for(let i=0;i<u.length;i+=8192) bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
   const D=liraDocs(txt), DB=liraDocs(bin);
   if(!D[1]||!D[4]) throw new Error("Это не текстовый файл ЛИРА-САПР: нет документов 1 (элементы) и 4 (координаты).");
-  if(!D[6]||!D[7]) throw new Error("В файле ЛИРА нет нагрузок (документы 6 и 7).");
+  // модель без нагрузок (нет документов 6 и 7) — читается: загружения ветра и снега можно добавить
   const h=D[0]?D[0].body:"";
   const um=h.match(/33;\s*([^\/]*)\//); let fu="T"; if(um){ const tk=um[1].trim().split(/\s+/); if(tk.length>=6) fu=tk[4].toUpperCase(); }
   const KN={T:9.80665,TC:9.80665,"ТС":9.80665,KN:1,"КН":1,MN:1000,"МН":1000,KG:0.00980665,"КГ":0.00980665,N:0.001,H:0.001}[fu]; const unitOk=KN!=null;
   const names={}; const nm=h.match(/39;([\s\S]*?)\//); if(nm) nm[1].split(";").forEach(x=>{ const m=x.trim().match(/^(\d+)\s*:\s*([\s\S]*)$/); if(m) names[+m[1]]=m[2].replace(/\s+/g," ").trim(); });
   const N=liraRecs(D[4].body).map(r=>r.slice(0,3).map(Number));
   const E=liraRecs(D[1].body).map(r=>r.map(Number));
-  const V=new Map(); liraRecs(D[7].body).forEach(r=>V.set(+r[0],r.slice(1)));
-  const L=liraRecs(D[6].body).map(r=>({el:+r[0],kind:+r[1],dir:+r[2],idx:+r[3],lc:+r[4],raw:r}));
+  const V=new Map(); if(D[7]) liraRecs(D[7].body).forEach(r=>V.set(+r[0],r.slice(1)));
+  const L=(D[6]?liraRecs(D[6].body):[]).map(r=>({el:+r[0],kind:+r[1],dir:+r[2],idx:+r[3],lc:+r[4],raw:r}));
   const lcs=[...new Set(L.map(r=>r.lc))].sort((a,b)=>a-b);
   return {name,txt,bin,D,DB,fu,KN:KN||9.80665,unitOk,names,N,E,V,L,lcs,crlf:/\r\n/.test(txt)}; }
 // классификация загружения по имени
@@ -4460,13 +4460,13 @@ const WSIGN={W:1,E:-1,N:1,S:-1};
 function liraFind(o,list){
   if(o.t==="wall"){ const sides=o.axis==="x"?["W","E"]:["N","S"], q=o.axis==="x"?o.mid[0]:o.mid[1], al=o.axis==="x"?o.mid[1]:o.mid[0]; let best=null,bd=0.45;
     for(const c of list){ if(c.t!=="col"||!sides.includes(c.side)) continue; const cq=c.axis==="x"?c.x:c.y, ca=c.axis==="x"?c.y:c.x;
-      if(Math.abs(ca-al)>0.2||o.mid[2]<c.z0-1e-3||o.mid[2]>c.z1+1e-3) continue; const d=Math.abs(cq-q); if(d<bd){bd=d;best=c;} } return best; }
+      if(Math.abs(ca-al)>0.2||Math.min(Math.max(o.a[2],o.b[2]),c.z1)-Math.max(Math.min(o.a[2],o.b[2]),c.z0)<=1e-3) continue; /* стержень перекрывает участок стены по высоте */ const d=Math.abs(cq-q); if(d<bd){bd=d;best=c;} } return best; }
   const p=o.dirX?o.mid[1]:o.mid[0], al=o.dirX?o.mid[0]:o.mid[1]; let best=null,bd=0.2;
   for(const c of list){ if(c.t!=="roof"||c.dirX!==o.dirX||al<c.a0-1e-3||al>c.a1+1e-3) continue; const d=Math.abs(c.p-p); if(d<bd){bd=d;best=c;} } return best; }
 const liraFp=(o,c,col)=>c.t==="col"?c.q[col]*WSIGN[c.side]:(col==null?c.q:c.q[col]);
 // разбор: совмещение, сопоставление загружений, расхождения
 function liraRun(){ const Lr=LIRA; Lr.err=null;
-  const PG=liraProg(); Lr.PG=PG; const F=Lr.fit||(Lr.fit=typeof liraFit2==="function"?liraFit2(Lr,PG):liraFit(Lr,PG));
+  const PG=liraProg(); Lr.PG=PG; const F=Lr.fit||(Lr.fit=typeof liraFit2==="function"?liraFit2(Lr,PG,Lr.oriSel):liraFit(Lr,PG));
   // отметка низа колонн ЛИРА ↔ z = 0 программы: по низу стоек или по нулю ЛИРА — что даёт меньше расхождений
   if(Lr.dzSel!=null) F.dz=Lr.dzSel; else if(!F.dzDone){ F.dzDone=true; const c=[...new Set([F.dz,0])]; if(c.length>1){ let best=null;
     for(const dz of c){ F.dz=dz; const r=liraRun0(Lr,PG,F); const bad=r.reduce((a,x)=>a+(x.bad||0),0); if(!best||bad<best.bad) best={dz,bad}; } F.dz=best.dz; } F.dzCand=c; }
@@ -4493,12 +4493,20 @@ function liraRun0(Lr,PG,F){ Lr.recs=liraPrep(Lr,F);
 function liraEval(X){ const Lr=LIRA, G=Lr.KN; X.rows=[]; X.nm=0; X.bad=0; X.maxD=0; X.miss=[]; X.extra=[];
   if(!X.sel) return; const usable=X.recs.filter(o=>o.ok);
   const wind=X.kind==="wind", list=wind?Lr.PG.cases[X.sel.ci].el:Lr.PG.snow[X.sel.si].el, mm=wind?X.m[X.sel.ci]:X.m[X.sel.si], col=wind?X.sel.col:null;
-  const hit=new Set();
+  const hit=new Set(), EX=liraExp(X);
   usable.forEach((o,j)=>{ const c=mm[j]; if(!c){ X.miss.push(o); return; } hit.add(c); X.nm++;
-    const qL=o.v*G*o.sg, qP=liraFp(o,c,col), d=qL-qP, lim=Math.max(LIRA_TOL.rel*Math.max(Math.abs(qL),Math.abs(qP)),LIRA_TOL.abs), bad=Math.abs(d)>lim;
+    const qL=o.v*G*o.sg, ek=o.r.el+"|"+(o.t==="wall"?o.axis:"r"), qP=EX&&EX.has(ek)?EX.get(ek):liraFp(o,c,col), d=qL-qP, lim=Math.max(LIRA_TOL.rel*Math.max(Math.abs(qL),Math.abs(qP)),LIRA_TOL.abs), bad=Math.abs(d)>lim;
     if(bad){ X.bad++; X.maxD=Math.max(X.maxD,Math.abs(d)); } X.rows.push({o,c,qL,qP,d,bad}); });
   X.recs.filter(o=>!o.ok).forEach(o=>X.miss.push(o));
   list.forEach(c=>{ const q=liraFp({},c,col); if(!hit.has(c)&&Math.abs(q)>0.05) X.extra.push({c,q}); }); }
+// ожидаемая нагрузка на стержень по тем же правилам, что и при записи (доля стержня в элементе программы, один ряд стоек)
+function liraExp(X){ const Lr=LIRA; if(typeof liraMatch!=="function"||!Lr.fit||!X.sel) return null;
+  try{ if(Lr._mcF!==Lr.fit){ Lr._mcF=Lr.fit; Lr._mc={}; const G=liraGeo(Lr,Lr.fit); Lr._mcB=G.B; Lr._mcK={pst:G.pst,pmap:G.pmap}; }
+    const wind=X.kind==="wind", key=wind?"w"+X.sel.ci:"s"+X.sel.si;
+    const list=wind?Lr.PG.cases[X.sel.ci].el:Lr.PG.snow[X.sel.si].el;
+    const mm=Lr._mc[key]||(Lr._mc[key]=liraMatch(Lr,Lr.fit,list,Lr._mcB,Lr._mcK));
+    const out=new Map(); mm.forEach((hits,c)=>{ const q=liraFp({},c,wind?X.sel.col:null); const k=c.t==="col"?c.axis:"r"; hits.forEach(({bar,f})=>out.set(bar.id+"|"+k,(out.get(bar.id+"|"+k)||0)+q*f)); });
+    return out; }catch(err){ console.warn(err); return null; } }
 function liraSelLabel(X){ const PG=LIRA.PG; if(!X.sel) return "—";
   if(X.kind==="wind"){ const C=PG.cases[X.sel.ci]; return `${caseName(C.c)} · ${COMB_SC[X.sel.col>>1]} · ${X.sel.col%2?"cpi−":"cpi+"}`; }
   const sc=PG.snow[X.sel.si].sc; return `${sc.tag} · ${sc.short}`; }

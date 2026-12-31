@@ -150,7 +150,7 @@ function ribbon(){ const k=curTab(), t=objType(), c=curCase(), snow=S.mode==="sn
   const xl=rg("Расчёт",rb("xls","Excel","dlBook",{title:"Скачать расчёт Excel с формулами"})+rb("xchk","Сверка Excel","pickRes",{title:"Сверить с пересчитанным Excel"})+rb("lira","Сверка ЛИРА","liraIn",{title:"Сверить с ЛИРА-САПР (.txt)"})+(LIRA?rb("table","Итог ЛИРА","view",{v:"lira",on:S.view==="lira",title:"Результат сверки с ЛИРА"}):""));
   let R="";
   const opB=S.mode==="posts"?"":rg("Загружения ветра",rb("norms",S.opt&&S.opt.on?`Сокращено: ${optAnalyze().keep.length} из ${calcAll().combos.length}`:"Сократить загру­жения","cadOpt",{on:!!(S.opt&&S.opt.on),title:"Оставить только комбинации, которые дают крайние усилия в элементах и рамах (с допуском)"})+rb("table","Набор для ЛИРА","cadTT",{v:"opt",on:S.tt==="opt"}));
-  if(k==="proj") R=rg("Проект",rb("new","Новый объект","cadNew")+rb("open","Открыть файл…","openJson")+rb("save","Сохранить в файл","saveJson"))+rg("Библиотека",rb("table","Обновить список","projLib",{title:"Заново загрузить список проектов с сайта"}));
+  if(k==="proj") R=rg("Проект",rb("new","Новый объект","cadNew")+rb("open","Открыть файл…","openJson")+rb("save","Сохранить в файл","saveJson"))+rg("База проектов",rb("save","Сохранить в базу","libSave",{title:"Сохранить текущий проект с настройками в базу проектов (на сайте — общая база)"})+rb("table","Обновить список","libList",{title:"Заново загрузить список проектов"}));
   else if(k==="home") R=io+rg("Файлы",rb("dxfin","План DXF","dxfIn")+rb("xls","Excel","dlBook"))+ed+rg("Объект",tyB)+ref+rg("Поиск",rb("help","Найти команду","pal",{title:"Ctrl+K"}));
   else if(k==="site") R=rg("Объект",tyB)+rg("Площадка",rb("site","Ветровой район","cadGo",{v:"site",k:"site.zone",title:"Ветровой район и местность"})+rb("snow","Снеговой район","cadGo",{v:"site",k:"snow.region"}))+rg("Внутреннее давление",rb("cpi","cpi","cadGo",{v:"wind",k:"site.cpi",title:"Коэффициент внутреннего давления cpi (п. 7.2.9)"}));
   else if(k==="building") R=rg("Объект",tyB)+rg("Геометрия",rb("block","Корпус +","bAdd",{title:"Добавить корпус"})+rb("dxfin","План DXF","dxfIn",{title:"Загрузить план из DXF"}))+rg("Вид",rb("sec","Разрез","cadMax",{v:S.vpMax==="sec"?"":"sec",on:S.vpMax==="sec",title:"Разрез на весь центр (ещё раз — четыре вида)"})+rb("zones","План","cadMax",{v:S.vpMax==="plan"?"":"plan",on:S.vpMax==="plan",title:"План на весь центр (ещё раз — четыре вида)"})+rb("grid1","3D","cadMax",{v:S.vpMax==="3d"?"":"3d",on:S.vpMax==="3d"}));
@@ -697,25 +697,58 @@ table.ct .neg{color:var(--suct)} table.ct .pos{color:var(--press)}
 `; const st=document.createElement("style"); st.textContent=css; document.head.appendChild(st); })();
 try{ const q=new URLSearchParams(location.search).get("ui"); if(q==="classic"||q==="cad") S.ui=q; }catch(_){}
 render();
-// ---------- библиотека проектов: projects/index.json, открыть по ссылке ?p=имя ----------
-var PLIB=window.PLIB||{st:"idle",list:[],err:""};
-function projLib(force){ if(typeof PLIB==="undefined"||!PLIB) PLIB={st:"idle",list:[],err:""}; if(PLIB.st==="load"||(PLIB.st==="ok"&&!force)) return; PLIB={st:"load",list:[],err:""};
-  fetch("projects/index.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status))).then(d=>{ PLIB={st:"ok",list:Array.isArray(d)?d:[],err:""}; render(); })
-   .catch(err=>{ PLIB={st:"err",list:[],err:location.protocol==="file:"?"Список проектов доступен, когда программа открыта с сайта (не из файла на диске).":"Список проектов не загрузился: "+(err.message||err)}; render(); }); }
-function projOpen(id){ if(!/^[\w-]+$/.test(id)) return Promise.resolve();
-  return fetch("projects/"+id+".json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("нет файла проекта «"+id+"»"))).then(d=>{
-    if(!d||!Array.isArray(d.blocks)||!Array.isArray(d.cases)) throw new Error("файл проекта повреждён"); if(d.v!==S.v) throw new Error("проект из другой версии программы");
-    try{ keepBak(); }catch(_){} const old=S; S=d; try{ allBlocks(); allModels(); }catch(err){ S=old; throw err; }
-    S.check=null; S.pid=nid("p"); S.ui="cad"; S.rtab="proj"; HIST.silent=true; render();
-    toast("Открыт проект: "+(S.title||id)+". Прежний проект — в «Недавних» и в копии."); }).catch(err=>toast("Проект не открыт: "+(err.message||err),true)); }
-function projBody(){ projLib(); const cur=String(S.title||"");
-  const card=p=>`<div class="pcard ${cur&&cur===p.name?"on":""}"><div class="pct"><b>${esc(p.name)}</b>${p.date?`<span class="pill">${esc(p.date)}</span>`:""}</div>${p.desc?`<div class="fhint">${esc(p.desc)}</div>`:""}
-     <div class="row" style="margin-top:6px"><button class="b p" data-act="projOpen" data-v="${esc(p.id)}">${IC("folder_open")}Открыть</button>${cur&&cur===p.name?'<span class="pill ok">открыт</span>':""}</div></div>`;
-  return `<div class="sec"><h3>Проекты</h3>
-   <div class="fhint">Готовые рабочие проекты. «Открыть» заменяет текущий проект; текущий остаётся в списке «Недавние проекты» ниже и в копии.</div>
-   ${PLIB.st==="load"||PLIB.st==="idle"?`<div class="fhint">Загружаю список…</div>`:PLIB.st==="err"?`<div class="msg warn">${esc(PLIB.err)}</div>`:PLIB.list.length?`<div class="plib">${PLIB.list.map(card).join("")}</div>`:`<div class="fhint">Проектов нет.</div>`}
+// ---------- библиотека проектов: общая база на сервере (/api/projects, Cloudflare KV), готовые проекты (projects/index.json), база этого браузера ----------
+var PLIB=window.PLIB||{st:"idle",list:[],err:"",srv:false};
+const LKEY="wz.lib";
+const libLocal=()=>{ try{ return JSON.parse(localStorage.getItem(LKEY)||"[]"); }catch(_){ return []; } };
+const libLocalPut=L=>{ try{ localStorage.setItem(LKEY,JSON.stringify(L)); return true; }catch(_){ return false; } };
+function libList(force){ if(typeof PLIB==="undefined"||!PLIB) PLIB={st:"idle",list:[],err:"",srv:false}; if(PLIB.st==="load"||(PLIB.st==="ok"&&!force)) return; PLIB={...PLIB,st:"load"};
+  const get=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status)));
+  Promise.allSettled([get("api/projects"),get("projects/index.json")]).then(([a,b])=>{
+    const srv=a.status==="fulfilled"&&Array.isArray(a.value), L=[];
+    if(srv) a.value.forEach(x=>L.push({...x,src:"srv"}));
+    if(b.status==="fulfilled"&&Array.isArray(b.value)) b.value.forEach(x=>{ if(!L.some(y=>y.id===x.id)) L.push({...x,src:"lib"}); });
+    libLocal().forEach(x=>L.push({id:x.id,name:x.name,desc:x.desc,date:x.date,src:"loc"}));
+    PLIB={st:"ok",list:L,srv,err:!srv&&b.status!=="fulfilled"&&location.protocol==="file:"?"Готовые проекты доступны, когда программа открыта с сайта; сейчас — только база этого браузера.":""}; render(); }); }
+function libApply(d,label){ if(!d||!Array.isArray(d.blocks)||!Array.isArray(d.cases)) throw new Error("файл проекта повреждён"); if(d.v!==S.v) throw new Error("проект из другой версии программы");
+  try{ keepBak(); }catch(_){} const old=S; S=d; try{ allBlocks(); allModels(); }catch(err){ S=old; throw err; }
+  S.check=null; S.pid=nid("p"); S.ui="cad"; S.rtab="proj"; HIST.silent=true; render(); toast("Открыт проект: "+(S.title||label)+". Прежний проект — в «Недавних» и в копии."); }
+function libOpen(id,src){ if(!/^[\w-]+$/.test(id)) return Promise.resolve();
+  if(src==="loc"){ try{ const x=libLocal().find(x=>x.id===id); if(!x) throw new Error("нет проекта"); libApply(JSON.parse(JSON.stringify(x.state)),x.name); }catch(err){ toast("Проект не открыт: "+(err.message||err),true); } return Promise.resolve(); }
+  const url=src==="srv"?"api/projects/"+id:"projects/"+id+".json";
+  return fetch(url,{cache:"no-store"}).then(r=>r.ok?r.json():(src?Promise.reject(new Error("нет проекта «"+id+"»")):fetch("api/projects/"+id,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(new Error("нет проекта «"+id+"»")))))
+    .then(d=>{ libApply(d,id); if(src==="srv"||src==="loc") S.libId=id; }).catch(err=>toast("Проект не открыт: "+(err.message||err),true)); }
+const slug=t=>{ const tr={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"c",ч:"ch",ш:"sh",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
+  return String(t||"").toLowerCase().split("").map(c=>tr[c]??c).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"proekt"; };
+async function libSave(){ const name=(document.getElementById("psName")||{}).value||projName()||"Проект", desc=(document.getElementById("psDesc")||{}).value||"";
+  const id=S.libId&&PLIB.list.some(x=>x.id===S.libId&&(x.src==="srv"||x.src==="loc"))?S.libId:slug(name)+"-"+Date.now().toString(36).slice(-4);
+  S.title=name; const state=JSON.parse(JSON.stringify({...S,results:null,check:null,libId:id}));
+  if(PLIB.srv){ try{ const r=await fetch("api/projects/"+id,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({name,desc,state})}); const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); S.libId=id; render(); toast("Сохранено в общую базу: «"+name+"». Проект виден в списке на любом компьютере."); libList(true); return; }
+    catch(err){ toast("Общая база не приняла проект ("+(err.message||err)+") — сохраняю в базу этого браузера.",true); } }
+  const L=libLocal().filter(x=>x.id!==id); L.unshift({id,name,desc,date:new Date().toISOString().slice(0,10),state});
+  if(!libLocalPut(L)){ toast("Не хватило места в браузере — сохраните проект в файл (.json).",true); return; }
+  S.libId=id; render(); toast("Сохранено в базу этого браузера: «"+name+"»."); libList(true); }
+async function libDel(id,src){ const x=PLIB.list.find(x=>x.id===id&&x.src===src); if(!x||!confirm("Удалить проект «"+x.name+"» из базы?")) return;
+  if(src==="srv"){ const r=await fetch("api/projects/"+id,{method:"DELETE"}); if(!r.ok){ toast("Не удалось удалить",true); return; } }
+  else libLocalPut(libLocal().filter(y=>y.id!==id));
+  if(S.libId===id) S.libId=null; toast("Удалено: «"+x.name+"»"); libList(true); }
+function projBody(){ libList(); const cur=S.libId||"";
+  const SRC={srv:"общая база",lib:"готовый",loc:"этот браузер"};
+  const card=p=>{ const on=cur&&cur===p.id; return `<div class="pcard ${on?"on":""}"><div class="pct"><b>${esc(p.name)}</b><span class="pill">${esc(SRC[p.src]||"")}${p.date?" · "+esc(p.date):""}</span></div>${p.desc?`<div class="fhint">${esc(p.desc)}</div>`:""}
+     <div class="row" style="margin-top:6px"><button class="b p" data-act="libOpen" data-v="${esc(p.id)}" data-k="${p.src}">${IC("folder_open")}Открыть</button>${p.src!=="lib"?`<button class="b ghost" data-act="libDel" data-v="${esc(p.id)}" data-k="${p.src}">Удалить</button>`:""}${on?'<span class="pill ok">открыт</span>':""}</div></div>`; };
+  const upd=cur&&PLIB.list.some(x=>x.id===cur&&(x.src==="srv"||x.src==="loc"));
+  return `<div class="sec"><h3>Сохранить текущий проект в базу</h3>
+   <div class="fhint">${PLIB.srv?"Общая база на сайте: проект с текущими настройками будет виден в этом списке на любом компьютере.":"Проект с текущими настройками сохранится в базу этого браузера (на этом компьютере). Чтобы перенести на другой компьютер — «Сохранить в файл»."}</div>
+   <label class="f full"><span>Название</span><input id="psName" type="text" value="${esc(projName()||"")}"></label>
+   <label class="f full"><span>Описание</span><textarea id="psDesc" rows="2" placeholder="что за здание, какие решения приняты">${esc((PLIB.list.find(x=>x.id===cur)||{}).desc||"")}</textarea></label>
+   <div class="row"><button class="b p" data-act="libSave">${IC("save")}${upd?"Обновить в базе":"Сохранить в базу"}</button>${upd?`<span class="fhint">перезапишет «${esc((PLIB.list.find(x=>x.id===cur)||{}).name||"")}»</span>`:""}</div></div>
+   <div class="sec"><h3>Проекты</h3>
+   <div class="fhint">«Открыть» заменяет текущий проект; текущий остаётся в списке «Недавние проекты» ниже и в копии.</div>
+   ${PLIB.err?`<div class="msg warn">${esc(PLIB.err)}</div>`:""}
+   ${PLIB.st==="load"||PLIB.st==="idle"?`<div class="fhint">Загружаю список…</div>`:PLIB.list.length?`<div class="plib">${PLIB.list.map(card).join("")}</div>`:`<div class="fhint">Проектов нет.</div>`}
    <h3 style="margin-top:12px">Недавние проекты</h3><div class="plist2">${projMenu().replace(/<label class="f"[\s\S]*?<\/label>/,"")||`<div class="fhint">Других проектов нет</div>`}</div></div>`; }
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=projOpen],[data-act=projLib]"); if(!b) return; e.stopImmediatePropagation();
-  if(b.dataset.act==="projLib"){ projLib(true); render(); } else projOpen(b.dataset.v); },true);
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=libOpen],[data-act=libList],[data-act=libSave],[data-act=libDel]"); if(!b) return; e.stopImmediatePropagation();
+  const a=b.dataset.act; if(a==="libList"){ libList(true); render(); } else if(a==="libSave") libSave(); else if(a==="libDel") libDel(b.dataset.v,b.dataset.k); else libOpen(b.dataset.v,b.dataset.k); },true);
 (function(){ const st=document.createElement("style"); st.textContent=`.plib{display:flex;flex-direction:column;gap:8px;margin-top:6px}.pcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card,transparent)}.pcard.on{border-color:var(--accent)}.pct{display:flex;gap:8px;align-items:center;justify-content:space-between}`; document.head.appendChild(st); })();
-try{ const p=new URLSearchParams(location.search).get("p"); if(p) projOpen(p).then(()=>{ try{ history.replaceState(null,"",location.pathname); }catch(_){} }); }catch(_){}
+try{ const p=new URLSearchParams(location.search).get("p"); if(p) libOpen(p).then(()=>{ try{ history.replaceState(null,"",location.pathname); }catch(_){} }); }catch(_){}
